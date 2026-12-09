@@ -350,6 +350,10 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
       description: "List all available models",
       globalFlags: ServerFlags,
     }),
+    Spec.make("setup", {
+      description: "Add, edit or remove your company model endpoints in an interactive menu",
+      globalFlags: ServerFlags,
+    }),
     Spec.make("stats", {
       description: "Show shareable usage statistics",
       globalFlags: ServerFlags,

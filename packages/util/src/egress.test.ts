@@ -1,4 +1,7 @@
-import { afterAll, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import http from "node:http"
 import net from "node:net"
 import { Egress } from "./egress.js"
@@ -56,9 +59,12 @@ describe("allowed", () => {
 
 describe("install", () => {
   const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("ok") })
-  const restore = Egress.install(["allowed.test"])
+  const state = { restore: () => {} }
+  beforeAll(() => {
+    state.restore = Egress.install(["allowed.test"])
+  })
   afterAll(() => {
-    restore()
+    state.restore()
     server.stop(true)
   })
 
@@ -85,5 +91,38 @@ describe("install", () => {
     const local = net.connect(Number(server.port), "127.0.0.1")
     await new Promise((resolve) => local.once("connect", resolve))
     local.destroy()
+  })
+})
+
+describe("allowlist files", () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "opencode-egress-"))
+  const previous = process.env.OPENCODE_CONFIG_DIR
+  const state = { restore: () => {} }
+  beforeAll(() => {
+    process.env.OPENCODE_CONFIG_DIR = directory
+    state.restore = Egress.install()
+  })
+  afterAll(() => {
+    state.restore()
+    if (previous === undefined) delete process.env.OPENCODE_CONFIG_DIR
+    else process.env.OPENCODE_CONFIG_DIR = previous
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  test("reads hosts per line and comma, ignoring comments", () => {
+    const file = path.join(directory, "list.txt")
+    writeFileSync(file, "# company models\nllm.corp.example, *.ai.corp.example  # gateways\n\nOther.Example")
+    expect(Egress.readFile(file)).toEqual(["llm.corp.example", "*.ai.corp.example", "other.example"])
+    expect(Egress.readFile(path.join(directory, "missing.txt"))).toEqual([])
+  })
+
+  test("allows a host added to the user file while the guard is installed", async () => {
+    await expect(fetch("http://llm.corp.example/v1/models")).rejects.toBeInstanceOf(Egress.BlockedError)
+    writeFileSync(Egress.userFile(), "first.example")
+    Egress.allowHost("LLM.corp.example")
+    expect(Egress.readFile(Egress.userFile())).toEqual(["first.example", "llm.corp.example"])
+    // Allowed now, so the request gets past the guard and fails on DNS instead.
+    const error = await fetch("http://llm.corp.example/v1/models").catch((error: unknown) => error)
+    expect(error).not.toBeInstanceOf(Egress.BlockedError)
   })
 })

@@ -1,6 +1,9 @@
 export * as Egress from "./egress.js"
 
+import { appendFileSync, mkdirSync, readFileSync, statSync } from "node:fs"
 import net from "node:net"
+import os from "node:os"
+import path from "node:path"
 
 /**
  * Outbound network guard for private deployments: once installed, every HTTP, WebSocket and TCP connection this
@@ -9,7 +12,10 @@ import net from "node:net"
  *
  * Hosts are matched by name or IP literal, never by DNS resolution, so the decision does not depend on what a resolver
  * answers and the allowlist reads the same in an audit as it does at runtime. Allowing a host from a provider's
- * `baseURL` automatically would let a repository's `opencode.json` open a route out, so only the environment can.
+ * `baseURL` automatically would let a repository's `opencode.json` open a route out, so only the environment and the
+ * allowlist files can: `egress-allow.txt` in the user's config directory (written by `opencode setup`) and in the
+ * system config directory (for administrators). The files are read again when a connection would be blocked, so a
+ * host added while OpenCode runs takes effect without a restart.
  *
  * Covers `fetch`, `WebSocket` and `node:net` sockets, which `node:http`, `node:https` and `node:tls` use in Bun and
  * Node. Child processes (shell commands, language servers, stdio MCP servers) have their own network stack; contain
@@ -30,7 +36,7 @@ export class BlockedError extends Error {
     readonly via: string,
   ) {
     super(
-      `Blocked outbound ${via} connection to ${host}: this build only reaches private networks. Add the host to ${variable} to allow it.`,
+      `Blocked outbound ${via} connection to ${host}: this build only reaches private networks. To allow it, run opencode setup, or add the host to ${userFile()}.`,
     )
     this.name = "EgressBlockedError"
   }
@@ -55,19 +61,62 @@ export function allowed(host: string, allow: readonly string[] = patterns()) {
   return allow.some((pattern) => matches(name, pattern))
 }
 
-/** Installs the guard on this process once; later calls do nothing. Returns a function that removes it. */
-export function install(allow: readonly string[] = patterns()) {
+/** The allowlist file in the user's config directory, which `opencode setup` adds hosts to. */
+export function userFile() {
+  const config =
+    process.env.OPENCODE_CONFIG_DIR ??
+    path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "opencode")
+  return path.join(config, "egress-allow.txt")
+}
+
+/** The allowlist file in the system config directory, beside the managed `opencode.json`. */
+export function systemFile() {
+  if (process.platform === "win32")
+    return path.join(process.env.ProgramData || "C:\\ProgramData", "opencode", "egress-allow.txt")
+  if (process.platform === "darwin") return "/Library/Application Support/opencode/egress-allow.txt"
+  return "/etc/opencode/egress-allow.txt"
+}
+
+/** Adds a host pattern to the user's allowlist file, creating it when needed. */
+export function allowHost(host: string) {
+  const file = userFile()
+  mkdirSync(path.dirname(file), { recursive: true })
+  const existing = readText(file)
+  appendFileSync(file, `${existing && !existing.endsWith("\n") ? "\n" : ""}${normalize(host)}\n`)
+}
+
+/** Patterns from a file: one or more per line, comma-separated, with `#` starting a comment. */
+export function readFile(file: string) {
+  return readText(file)
+    .split(/\r?\n/)
+    .flatMap((line) => patterns(line.replace(/#.*$/, "")))
+}
+
+// A missing or unreadable allowlist file allows nothing extra.
+function readText(file: string) {
+  try {
+    return readFileSync(file, "utf8")
+  } catch {
+    return ""
+  }
+}
+
+/**
+ * Installs the guard on this process once; later calls do nothing. Returns a function that removes it. Without
+ * `allow`, it allows what `OPENCODE_EGRESS_ALLOW` and the two allowlist files list.
+ */
+export function install(allow?: readonly string[]) {
   const scope = globalThis as typeof globalThis & { [installed]?: true }
   if (scope[installed]) return () => {}
   scope[installed] = true
+  const check = allow ? (host: string) => allowed(host, allow) : configured()
 
   const fetch = globalThis.fetch
   const WebSocket = globalThis.WebSocket
   const connect = net.Socket.prototype.connect
   globalThis.fetch = Object.assign((input: Request | string | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input))
-    if (network(url.protocol) && !allowed(url.hostname, allow))
-      return Promise.reject(new BlockedError(url.hostname, "fetch"))
+    if (network(url.protocol) && !check(url.hostname)) return Promise.reject(new BlockedError(url.hostname, "fetch"))
     return fetch(input, init)
   }, fetch)
 
@@ -75,7 +124,7 @@ export function install(allow: readonly string[] = patterns()) {
     globalThis.WebSocket = new Proxy(WebSocket, {
       construct(target, args) {
         const url = new URL(String(args[0]))
-        if (!allowed(url.hostname, allow)) throw new BlockedError(url.hostname, "WebSocket")
+        if (!check(url.hostname)) throw new BlockedError(url.hostname, "WebSocket")
         return new target(...(args as ConstructorParameters<typeof WebSocket>))
       },
     })
@@ -83,7 +132,7 @@ export function install(allow: readonly string[] = patterns()) {
 
   net.Socket.prototype.connect = function (this: net.Socket, ...args: unknown[]) {
     const host = target(args)
-    if (allowed(host, allow)) return connect.apply(this, args as Parameters<typeof connect>)
+    if (check(host)) return connect.apply(this, args as Parameters<typeof connect>)
     // `connect` reports failures as an `error` event after it returns, so a blocked socket does the same.
     process.nextTick(() => this.destroy(new BlockedError(host, "socket")))
     return this
@@ -94,6 +143,34 @@ export function install(allow: readonly string[] = patterns()) {
     globalThis.WebSocket = WebSocket
     net.Socket.prototype.connect = connect
     delete scope[installed]
+  }
+}
+
+/** Checks hosts against the environment and the allowlist files, reading the files again before blocking. */
+function configured() {
+  const environment = patterns()
+  const load = () => {
+    const files = [systemFile(), userFile()]
+    return {
+      stamp: files.map((file) => modified(file)).join(),
+      allow: [...environment, ...files.flatMap((file) => readFile(file))],
+    }
+  }
+  const state = { current: load() }
+  return (host: string) => {
+    if (allowed(host, state.current.allow)) return true
+    const next = load()
+    if (next.stamp === state.current.stamp) return false
+    state.current = next
+    return allowed(host, next.allow)
+  }
+}
+
+function modified(file: string) {
+  try {
+    return statSync(file).mtimeMs
+  } catch {
+    return 0
   }
 }
 

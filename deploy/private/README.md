@@ -17,6 +17,7 @@ to opencode.ai or any other outside service, and a network guard inside the app 
 | Machines over Iroh          | Uses n0's public relays and discovery servers                                                                                                    | Iroh is never started; machines connect over WebSockets only.                                                    |
 | Notification icon           | Loaded from opencode.ai                                                                                                                          | Loaded from the app's own files.                                                                                 |
 | **Network guard**           | —                                                                                                                                                | New. See below.                                                                                                  |
+| **Model setup**             | Model names typed into config by hand                                                                                                            | `opencode setup` menu, and models discovered from each endpoint's `/models`.                                     |
 
 ## Network guard
 
@@ -28,32 +29,30 @@ opens must go to:
 - a private address: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `100.64.0.0/10`, `fc00::/7`,
   `fe80::/10`;
 - an internal-only DNS name ending in `.local`, `.internal`, `.lan`, `.localhost` or `.home.arpa`;
-- or a host listed in `OPENCODE_EGRESS_ALLOW`.
+- or a host listed in an allowlist: the `OPENCODE_EGRESS_ALLOW` environment variable, `egress-allow.txt` in your
+  config folder (`opencode setup` adds hosts there), or `egress-allow.txt` in the system config folder (`/etc/opencode`,
+  `/Library/Application Support/opencode`, `C:\ProgramData\opencode`) for administrators.
 
 Anything else fails before a byte is sent, with an error naming the host:
 
 ```text
 EGRESS_BLOCKED: Blocked outbound fetch connection to api.openai.com: this build only reaches private networks.
-Add the host to OPENCODE_EGRESS_ALLOW to allow it.
+To allow it, run opencode setup, or add the host to egress-allow.txt in your config folder.
 ```
 
-If your model servers have company DNS names, allow them. Exact names and `*.` wildcards are supported:
+If your model servers have company DNS names, `opencode setup` offers to allow them. To do it by hand, put one host
+per line in `egress-allow.txt` in your config folder (`~/.config/opencode/`, or `%USERPROFILE%\.config\opencode\` on
+Windows). Exact names and `*.` wildcards are supported:
 
-```bash
-export OPENCODE_EGRESS_ALLOW="llm.example.corp,*.ai.example.corp"
+```text
+llm.example.corp
+*.ai.example.corp
 ```
 
-The background service does not inherit your shell, so set it there too and restart it:
+The files are read again whenever a connection would be blocked, so changes apply without restarting anything.
 
-```bash
-opencode service set env OPENCODE_EGRESS_ALLOW "llm.example.corp,*.ai.example.corp"
-opencode service set env COMPANY_LLM_API_KEY "<key>"
-opencode service set env COMPANY_VLM_API_KEY "<key>"
-opencode service start
-```
-
-The allowlist only comes from the environment. A provider's `baseURL` in an `opencode.json` never opens a route by
-itself, so a repository's config cannot send code to a host you did not approve.
+The allowlist only comes from the environment and those files. A provider's `baseURL` in an `opencode.json` never opens
+a route by itself, so a repository's config cannot send code to a host you did not approve.
 
 ### What the guard does not cover
 
@@ -73,34 +72,46 @@ downloads (which carry no project data) to happen.
 
 ## Connect your models
 
-`opencode.jsonc` in this folder defines two OpenAI-compatible providers: `company-llm` (a coding model and an optional
-fast model) and `company-vlm` (a vision-language model), plus a `vision` subagent that the coding agent can hand images
-to.
+Run the setup menu and follow the prompts:
 
-1. Copy it to `~/.config/opencode/opencode.jsonc`.
-2. Replace every `CHANGE ME`: each `baseURL` (up to and including `/v1`), each `modelID` (as listed by
-   `GET <baseURL>/models`) and each context limit.
-3. Export the keys named in `env`:
+```bash
+opencode setup
+```
 
-   ```bash
-   export COMPANY_LLM_API_KEY=...
-   export COMPANY_VLM_API_KEY=...
-   ```
+- **Add a model endpoint:** give it a name (`LLM`, `Vision`, ...), the base URL (`http://10.0.0.21:8000/v1`; a bare
+  host gets `/v1` added) and the API key. It checks `GET <baseURL>/models`, saves the endpoint as provider
+  `company-<name>` in your global `opencode.json`, stores the key in OpenCode's credential store (not in the file), and
+  lists the models it found.
+- If the host is not a private address, it asks to allow it and adds it to `egress-allow.txt` in your config folder.
+  The running service picks that up without a restart.
+- **Choose the default model**, **Show available models**, **Edit** (URL or key) and **Remove** are in the same menu.
 
-   They are sent as `Authorization: Bearer <key>`. Omit `env` for an endpoint without authentication.
+Models are discovered automatically from each endpoint's `/models` list and refreshed every five minutes, so you never
+type model names. Each detected model gets:
 
-4. Check that the models are listed, then send a prompt:
+| Setting      | Value                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Context size | What the server reports (`max_model_len` from vLLM, `context_length`, `n_ctx_train` from llama.cpp, ...), else 32k |
+| Image input  | When the server reports it, or the name looks like a vision model (`VL`, `vision`, `llava`, `pixtral`, ...)        |
+| Tool calling | On. vLLM needs `--enable-auto-tool-choice --tool-call-parser <parser>` for it                                      |
+| Skipped      | Embedding, reranking, speech and image-generation models                                                           |
 
-   ```bash
-   opencode models
-   opencode run "reply with OK"
-   ```
+To correct any of that, add the model under `models` in the provider's config entry; your values win:
 
-Add more endpoints (an embedding or reranking server is not used by OpenCode, but a second chat model is) by adding
-another provider with its own `baseURL`. Pick a model for a session with `/models`, or set `"model"` for the default.
+```jsonc
+"company-llm": {
+  "models": {
+    "Qwen3.5-122B-A10B": { "name": "Coder", "limit": { "context": 131072 } },
+    "some-model": { "capabilities": { "tools": false, "input": ["text", "image"] } }
+  }
+}
+```
 
-For images: the coding model is text-only, so either switch the session to `company-vlm/vision` with `/models` when
-you attach a screenshot, or let the coding agent ask the `vision` subagent to read the image files.
+`opencode.jsonc` in this folder is a hand-edited alternative to the menu, with keys taken from environment variables.
+To turn discovery off, add `"plugins": ["-opencode.provider.endpoints"]` and list models yourself.
+
+For images: if your main model is text-only, switch the session to a model marked "reads images" with `/models` when
+you attach a screenshot.
 
 ## Lock it down for everyone
 
@@ -123,7 +134,7 @@ plugins and MCP servers. To approve an MCP server or plugin, add an `allow` stat
 ## Release with GitHub Actions
 
 `.github/workflows/private-release.yml` builds `opencode.exe` for Windows x64, x64-baseline (CPUs without AVX2) and
-ARM64, plus the optional Rust client, and publishes them as a GitHub Release. Each Windows target gets:
+ARM64 and publishes them as a GitHub Release. Each Windows target gets:
 
 | File                                         | Size    | What it is                                                                                                                                                        |
 | -------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -154,9 +165,8 @@ On a Windows machine, unzip `opencode-private-<version>-windows-x64.zip` and run
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-It copies the executables to `%LOCALAPPDATA%\Programs\opencode`, adds that folder to your `PATH`, and creates
-`%USERPROFILE%\.config\opencode\opencode.jsonc` from the template if you don't have one. Then set your keys with
-`setx` and the background service's copy with `opencode service set env` (see above).
+It copies the executables to `%LOCALAPPDATA%\Programs\opencode` and adds that folder to your `PATH`. Then run
+`opencode setup` in a new terminal.
 
 ## Build
 
