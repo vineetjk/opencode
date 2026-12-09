@@ -1,3 +1,7 @@
+> [!IMPORTANT]
+> **Private build.** This fork has no telemetry, never updates itself, and refuses connections to public hosts. It is
+> set up for company-hosted OpenAI-compatible models. See [deploy/private/README.md](deploy/private/README.md).
+
 <p align="center">
   <a href="https://opencode.ai">
     <picture>

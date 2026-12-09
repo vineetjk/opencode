@@ -1,0 +1,98 @@
+// Company model endpoints for OpenCode.
+//
+// Copy to ~/.config/opencode/opencode.jsonc (macOS and Linux) or %USERPROFILE%\.config\opencode\opencode.jsonc
+// (Windows), then replace every value marked CHANGE ME. Keys come from environment variables, so this file holds no
+// secrets and can be shared with the team.
+//
+// No "$schema" line on purpose: editors download the schema from opencode.ai when one is set.
+{
+  // Default model for new sessions: <provider ID>/<model key below>.
+  "model": "company-llm/coder",
+
+  "providers": {
+    // Text model used for coding. Any OpenAI-compatible server works: vLLM, SGLang, TGI, LM Studio, LiteLLM, Ollama's
+    // /v1 endpoint, or an internal gateway.
+    "company-llm": {
+      "name": "Company LLM",
+      "package": "@opencode/ai/providers/openai-compatible",
+      // The key is read from this environment variable and sent as "Authorization: Bearer <key>".
+      "env": ["COMPANY_LLM_API_KEY"],
+      "settings": {
+        "baseURL": "http://10.0.0.21:8000/v1", // CHANGE ME: base URL up to and including /v1
+        // Large local models can take a while to start answering a long prompt; wait up to 10 minutes.
+        "headerTimeout": 600000,
+      },
+      "models": {
+        // The key ("coder") is the name you pick in OpenCode; modelID is what the server calls the model, as listed
+        // by GET <baseURL>/models.
+        "coder": {
+          "modelID": "Qwen3.5-122B-A10B", // CHANGE ME
+          "name": "Qwen3.5 122B (coding)",
+          "capabilities": {
+            "tools": true, // needs tool calling enabled on the server, e.g. vLLM --enable-auto-tool-choice
+            "input": ["text"],
+            "output": ["text"],
+          },
+          "limit": {
+            "context": 131072, // CHANGE ME: the server's max context length
+            "output": 16384,
+          },
+        },
+        // Optional smaller, faster model for titles, summaries and compaction. Delete it and the "agents" entries
+        // that point to it if you only have one text model.
+        "fast": {
+          "modelID": "Qwen3-8B", // CHANGE ME
+          "name": "Fast model",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          "limit": { "context": 32768, "output": 4096 },
+        },
+      },
+    },
+
+    // Vision-language model: reads screenshots, diagrams, photos of boards and PDFs rendered as images.
+    "company-vlm": {
+      "name": "Company VLM",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "env": ["COMPANY_VLM_API_KEY"],
+      "settings": {
+        "baseURL": "http://10.0.0.22:8000/v1", // CHANGE ME
+        "headerTimeout": 600000,
+      },
+      "models": {
+        "vision": {
+          "modelID": "Qwen2.5-VL-72B-Instruct", // CHANGE ME
+          "name": "Company VLM",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"],
+          },
+          "limit": { "context": 32768, "output": 8192 },
+        },
+      },
+    },
+
+    // Add more endpoints the same way, one provider per base URL. For a server that speaks the OpenAI Responses API
+    // instead of Chat Completions, use "@opencode/ai/providers/openai-compatible/responses".
+  },
+
+  "agents": {
+    // Background tasks run on the fast model instead of the large one.
+    "title": { "model": "company-llm/fast" },
+    "summary": { "model": "company-llm/fast" },
+    "compaction": { "model": "company-llm/coder" },
+
+    // A subagent the coding agent can hand images to. The text model cannot see images, so when a task involves a
+    // screenshot or diagram file, the coding agent asks this agent to describe it.
+    "vision": {
+      "mode": "subagent",
+      "model": "company-vlm/vision",
+      "description": "Looks at image files (screenshots, UI mockups, diagrams, photos, scanned pages) and describes what they show in detail. Give it the file paths and what you need to know.",
+      "system": "You analyse images for a coding agent that cannot see them. Read each image file you are given and describe exactly what it shows: visible text verbatim, layout, values, errors, and anything relevant to the question. Do not edit files.",
+    },
+  },
+
+  // Belt and braces: these are already off in this build.
+  "update": "disable",
+  "share": "disabled",
+}

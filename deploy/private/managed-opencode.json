@@ -1,0 +1,14 @@
+{
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "company-*", "effect": "allow" },
+
+    { "action": "tool.use", "resource": "webfetch:*", "effect": "deny" },
+    { "action": "tool.use", "resource": "browser:*", "effect": "deny" },
+
+    { "action": "experimental.server.pair", "resource": "*", "effect": "deny" },
+
+    { "action": "plugin.use", "resource": "*", "effect": "deny" },
+    { "action": "mcp.use", "resource": "*", "effect": "deny" }
+  ]
+}
