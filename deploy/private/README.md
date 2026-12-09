@@ -120,6 +120,35 @@ plugins and MCP servers. To approve an MCP server or plugin, add an `allow` stat
 { "action": "mcp.use", "resource": "jira", "effect": "allow" }
 ```
 
+## Release with GitHub Actions
+
+`.github/workflows/private-release.yml` builds `opencode.exe` for Windows x64, x64-baseline (CPUs without AVX2) and
+ARM64, plus the optional Rust client, and publishes them as a GitHub Release. Each zip contains the executable, the two
+config templates, this guide and `install.ps1`.
+
+1. In the fork on GitHub, open **Actions** and enable workflows (forks start with them off). OpenCode's own workflows
+   are parked in `.github/workflows-upstream/`, so only this one runs.
+2. Push a tag:
+
+   ```bash
+   git tag v2.4.6-private.1
+   git push origin v2.4.6-private.1
+   ```
+
+   Or run **private-release** from the Actions tab with a version, once the workflow is on the default branch.
+
+3. When it finishes (about 15 minutes), the zips are under **Releases**.
+
+On a Windows machine, unzip `opencode-private-<version>-windows-x64.zip` and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+It copies the executables to `%LOCALAPPDATA%\Programs\opencode`, adds that folder to your `PATH`, and creates
+`%USERPROFILE%\.config\opencode\opencode.jsonc` from the template if you don't have one. Then set your keys with
+`setx` and the background service's copy with `opencode service set env` (see above).
+
 ## Build
 
 Requires Bun 1.4.4 and access to the npm registry (or your mirror) for `bun install`.

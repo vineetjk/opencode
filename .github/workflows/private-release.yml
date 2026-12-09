@@ -1,0 +1,129 @@
+name: private-release
+
+# Builds the private Windows release and publishes it as a GitHub Release.
+#
+# Start it either way:
+#   - push a tag:   git tag v2.4.6-private.1 && git push origin v2.4.6-private.1
+#   - by hand:      Actions > private-release > Run workflow, and enter a version such as 2.4.6-private.2
+on:
+  push:
+    tags: ["v*-private*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 2.4.6-private.2 (tagged as v<version>)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  cli:
+    name: opencode.exe (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-x64-baseline is for CPUs without AVX2 (older Intel and AMD machines).
+        target: [windows-x64, windows-x64-baseline, windows-arm64]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: ./.github/actions/setup-bun
+      - name: Build
+        working-directory: packages/cli
+        env:
+          OPENCODE_TARGET: ${{ matrix.target }}
+          # A channel other than local or dev keeps experimental features off.
+          OPENCODE_CHANNEL: private
+        run: |
+          export OPENCODE_VERSION="${VERSION#v}"
+          bun run script/build.ts --skip-web-ui --outdir=dist
+      - name: Package
+        run: |
+          version="${VERSION#v}"
+          name="opencode-private-${version}-${{ matrix.target }}"
+          mkdir -p "out/$name"
+          cp packages/cli/dist/cli-${{ matrix.target }}/bin/opencode.exe "out/$name/"
+          cp deploy/private/opencode.jsonc deploy/private/managed-opencode.json deploy/private/README.md \
+            deploy/private/windows/install.ps1 "out/$name/"
+          (cd out && zip -qr "$name.zip" "$name")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cli-${{ matrix.target }}
+          path: out/*.zip
+          if-no-files-found: error
+
+  # The Rust terminal client is optional: the release goes out without it if it fails to build.
+  native:
+    name: opencode-native.exe (optional)
+    runs-on: windows-2025
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: ./.github/actions/setup-bun
+      # rustup reads rust-toolchain.toml; `bun run cargo` first fetches OpenTUI's native library from its release.
+      - name: Install Rust
+        working-directory: packages/cli-rs
+        shell: bash
+        run: rustup toolchain install
+      - name: Build
+        working-directory: packages/cli-rs
+        shell: bash
+        run: bun run cargo build --locked --profile dist --bin opencode-native
+      - name: Package
+        shell: bash
+        run: |
+          version="${VERSION#v}"
+          name="opencode-native-private-${version}-windows-x64"
+          mkdir -p out
+          cp packages/cli-rs/target/dist/opencode-native.exe out/
+          (cd out && 7z a -bd "$name.zip" opencode-native.exe > /dev/null)
+          rm out/opencode-native.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-windows-x64
+          path: out/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: [cli, native]
+    if: ${{ !cancelled() && needs.cli.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="${VERSION#v}"
+          tag="v${version}"
+          ls -la assets
+          cat > notes.md <<EOF
+          Private build of OpenCode ${version}: no telemetry, no self-update, outbound connections limited to private
+          networks. See deploy/private/README.md in the repository.
+
+          **Windows:** download \`opencode-private-${version}-windows-x64.zip\` (or \`-windows-arm64\` for ARM
+          laptops, \`-windows-x64-baseline\` for older CPUs), unzip it, and run \`install.ps1\` in PowerShell.
+          \`opencode-native-*.zip\` is the optional Rust terminal client; put its .exe next to opencode.exe.
+          EOF
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" assets/*.zip --clobber
+          else
+            gh release create "$tag" assets/*.zip --title "OpenCode private ${version}" --notes-file notes.md \
+              --target "${{ github.sha }}" --prerelease
+          fi
