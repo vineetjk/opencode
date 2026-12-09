@@ -1,4 +1,4 @@
-//! Writes shared CLI logs and optionally exports them to stderr or OTLP.
+//! Writes shared CLI logs and optionally prints them to stderr. OTLP export is disabled in this build.
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -50,8 +50,9 @@ impl Options {
             level: min_level(flag, var("OPENCODE_LOG_LEVEL").as_deref()),
             dir: opencode_local::paths::Paths::from_env().ok().map(|paths| paths.log),
             print: var("OPENCODE_PRINT_LOGS").as_deref() == Some("1"),
-            endpoint: var("OTEL_EXPORTER_OTLP_ENDPOINT").filter(|value| !value.is_empty()),
-            headers: var("OTEL_EXPORTER_OTLP_HEADERS").filter(|value| !value.is_empty()),
+            // This build never exports telemetry: `OTEL_EXPORTER_OTLP_*` is ignored and logs stay in the local file.
+            endpoint: None,
+            headers: None,
             resource: resource(&crate::env::client(), crate::help::VERSION, &channel, run, |name| var(name)),
             channel,
         }
