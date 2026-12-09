@@ -123,8 +123,17 @@ plugins and MCP servers. To approve an MCP server or plugin, add an `allow` stat
 ## Release with GitHub Actions
 
 `.github/workflows/private-release.yml` builds `opencode.exe` for Windows x64, x64-baseline (CPUs without AVX2) and
-ARM64, plus the optional Rust client, and publishes them as a GitHub Release. Each zip contains the executable, the two
-config templates, this guide and `install.ps1`.
+ARM64, plus the optional Rust client, and publishes them as a GitHub Release. Each Windows target gets:
+
+| File                                         | Size    | What it is                                                                                                                                                        |
+| -------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `opencode-private-<version>-windows-x64.msi` | ~115 MB | Installer. Per user, no administrator rights, adds `opencode` to `PATH`, upgrades older versions, and appears in Installed apps for removal. Not built for ARM64. |
+| `opencode-private-<version>-windows-x64.exe` | ~245 MB | The program alone. Rename it to `opencode.exe` and put it on your `PATH`.                                                                                         |
+| `opencode-private-<version>-windows-x64.zip` | ~105 MB | The program, the config templates, this guide and `install.ps1`.                                                                                                  |
+
+The MSI installs to `%LOCALAPPDATA%\Programs\opencode` and puts the config templates in its `config-templates`
+folder. Neither the MSI nor the `.exe` is code-signed, so Windows SmartScreen asks for confirmation (**More info** >
+**Run anyway**) unless you sign them with your company's certificate.
 
 1. In the fork on GitHub, open **Actions** and enable workflows (forks start with them off). OpenCode's own workflows
    are parked in `.github/workflows-upstream/`, so only this one runs.

@@ -55,10 +55,28 @@ jobs:
           cp deploy/private/opencode.jsonc deploy/private/managed-opencode.json deploy/private/README.md \
             deploy/private/windows/install.ps1 "out/$name/"
           (cd out && zip -qr "$name.zip" "$name")
+          # The executable on its own, for people who only want the .exe.
+          cp "out/$name/opencode.exe" "out/$name.exe"
+      # Per-user MSI: no administrator rights, adds itself to PATH, upgrades in place. wixl has no ARM64 target.
+      - name: Build MSI
+        if: matrix.target != 'windows-arm64'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q wixl msitools
+          version="${VERSION#v}"
+          name="opencode-private-${version}-${{ matrix.target }}"
+          # MSI versions are numeric: 2.4.6-private.3 becomes 2.4.6.3.
+          build=$(printf '%s' "$version" | grep -oE '[0-9]+$' || echo 0)
+          wixl -a x64 -D "Version=${version%%-*}.${build}" -D "SourceDir=out/$name" -o "out/$name.msi" \
+            deploy/private/windows/opencode.wxs
+          sh deploy/private/windows/msi-path.sh "out/$name.msi"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cli-${{ matrix.target }}
-          path: out/*.zip
+          path: |
+            out/*.zip
+            out/*.exe
+            out/*.msi
           if-no-files-found: error
 
   # The Rust terminal client is optional: the release goes out without it if it fails to build.
@@ -83,15 +101,12 @@ jobs:
         shell: bash
         run: |
           version="${VERSION#v}"
-          name="opencode-native-private-${version}-windows-x64"
           mkdir -p out
-          cp packages/cli-rs/target/dist/opencode-native.exe out/
-          (cd out && 7z a -bd "$name.zip" opencode-native.exe > /dev/null)
-          rm out/opencode-native.exe
+          cp packages/cli-rs/target/dist/opencode-native.exe "out/opencode-native-private-${version}-windows-x64.exe"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: native-windows-x64
-          path: out/*.zip
+          path: out/*.exe
           if-no-files-found: error
 
   release:
@@ -117,13 +132,18 @@ jobs:
           Private build of OpenCode ${version}: no telemetry, no self-update, outbound connections limited to private
           networks. See deploy/private/README.md in the repository.
 
-          **Windows:** download \`opencode-private-${version}-windows-x64.zip\` (or \`-windows-arm64\` for ARM
-          laptops, \`-windows-x64-baseline\` for older CPUs), unzip it, and run \`install.ps1\` in PowerShell.
-          \`opencode-native-*.zip\` is the optional Rust terminal client; put its .exe next to opencode.exe.
+          **Windows, pick one:**
+          - \`opencode-private-${version}-windows-x64.msi\`: double-click to install for your user (no admin rights);
+            it adds \`opencode\` to your PATH and upgrades older versions.
+          - \`opencode-private-${version}-windows-x64.exe\`: just the program; rename it to \`opencode.exe\`.
+          - \`opencode-private-${version}-windows-x64.zip\`: the program, config templates and \`install.ps1\`.
+
+          Use \`-windows-arm64\` for ARM laptops (no MSI) and \`-windows-x64-baseline\` for CPUs without AVX2.
+          \`opencode-native-*.exe\` is the optional Rust terminal client; put it next to opencode.exe.
           EOF
           if gh release view "$tag" > /dev/null 2>&1; then
-            gh release upload "$tag" assets/*.zip --clobber
+            gh release upload "$tag" assets/* --clobber
           else
-            gh release create "$tag" assets/*.zip --title "OpenCode private ${version}" --notes-file notes.md \
+            gh release create "$tag" assets/* --title "OpenCode private ${version}" --notes-file notes.md \
               --target "${{ github.sha }}" --prerelease
           fi
