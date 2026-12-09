@@ -124,6 +124,15 @@ export interface Interface {
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/cli/Updater") {}
 
+// This build never contacts opencode.ai, Homebrew, npm or winget to look for or install releases.
+const updatesDisabled = true
+const disabledError = () =>
+  new UpgradeError({
+    title: "Updates are disabled in this build",
+    detail: "This copy of OpenCode never checks for or downloads new versions.",
+    retry: "Install new versions through your organization's software distribution.",
+  })
+
 export function decodePolicy(text: string): Policy | undefined {
   // The CLI only projects this host-level preference instead of initializing
   // the location-scoped server configuration graph.
@@ -257,7 +266,10 @@ const make = Effect.gen(function* () {
     if (installedWinget) return "winget"
     if (!installedPackage || installedOwner) return
 
-    const parts = executable.toLowerCase().split(path.sep).map((part) => part.replace(/^\./, ""))
+    const parts = executable
+      .toLowerCase()
+      .split(path.sep)
+      .map((part) => part.replace(/^\./, ""))
     const checks: Array<{ method: Method; command: string[] }> = [
       { method: "npm", command: [npm, "list", "-g", "--depth=0", ...npmPrefixArgs, installedPackage] },
       { method: "pnpm", command: ["pnpm", "list", "-g", "--depth=0", installedPackage] },
@@ -313,6 +325,7 @@ const make = Effect.gen(function* () {
   }
 
   const release = Effect.fnUntraced(function* (method?: Method) {
+    if (updatesDisabled) return yield* Effect.fail(disabledError())
     const distribution = method === "brew" ? "homebrew" : "npm"
     // Homebrew Core builds its formula on its own schedule, so the tap release does not describe it.
     const core = method === "brew" && installedFormula === "opencode"
@@ -399,11 +412,13 @@ const make = Effect.gen(function* () {
   })
 
   const latest = (selected?: Method) =>
-    (selected ? Effect.succeed(selected) : method()).pipe(
-      Effect.flatMap((method) =>
-        method === "winget" ? wingetVersion() : release(method).pipe(Effect.map((data) => data.version)),
-      ),
-    )
+    updatesDisabled
+      ? Effect.fail(disabledError())
+      : (selected ? Effect.succeed(selected) : method()).pipe(
+          Effect.flatMap((method) =>
+            method === "winget" ? wingetVersion() : release(method).pipe(Effect.map((data) => data.version)),
+          ),
+        )
 
   const managedError = (owner: { name: string; command: string }, target: string) =>
     new UpgradeError({
@@ -416,6 +431,8 @@ const make = Effect.gen(function* () {
   const managedMessage = (error: UpgradeError) => `${error.title}. Update it with ${error.command}`
 
   const managed = Effect.fnUntraced(function* (input?: string) {
+    // `opencode upgrade` reports this when it cannot detect an install method, so it says why instead.
+    if (updatesDisabled) return disabledError()
     if (!installedOwner) return
     if (input !== undefined && !parseReleaseVersion(input))
       return yield* Effect.fail(new Error(`Invalid version: ${input}`))
@@ -481,6 +498,7 @@ const make = Effect.gen(function* () {
   }
 
   const upgrade = Effect.fnUntraced(function* (method: Method, input: string) {
+    if (updatesDisabled) return yield* Effect.fail(disabledError())
     if (!parseReleaseVersion(input)) return yield* Effect.fail(new Error(`Invalid version: ${input}`))
     const version = input.trim().replace(/^v/, "")
     const packageName =
@@ -605,9 +623,9 @@ const make = Effect.gen(function* () {
   })
 
   const inspect = Effect.fnUntraced(function* () {
-    if (OPENCODE_LOCAL || ["1", "true"].includes(process.env.OPENCODE_DISABLE_AUTOUPDATE?.toLowerCase() ?? "")) {
+    if (updatesDisabled) {
       yield* Effect.logInfo("update check skipped", {
-        reason: OPENCODE_LOCAL ? "local-install" : "disabled",
+        reason: "disabled-in-build",
         version: OPENCODE_VERSION,
         channel: OPENCODE_CHANNEL,
       })
@@ -660,6 +678,7 @@ const make = Effect.gen(function* () {
   })
 
   const check = Effect.fn("cli.updater.check")(function* () {
+    if (updatesDisabled) return { type: "unavailable" as const, message: disabledError().title }
     if (OPENCODE_LOCAL)
       return {
         type: "unavailable" as const,

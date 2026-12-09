@@ -828,7 +828,8 @@ export const layer = (options?: Options) =>
       )
 
       const source = options?.url || defaultSource
-      const fetch = options?.fetch ?? true
+      // Off unless asked for: the bundled snapshot is used, and only an explicit opt-in refreshes it from `source`.
+      const fetch = options?.fetch ?? false
       const useKV = !options?.file
       const userAgent = App.useragent(app)
       const key = cacheKey(source)

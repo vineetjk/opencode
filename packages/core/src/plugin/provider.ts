@@ -1,11 +1,5 @@
 import { AmazonBedrockPlugin } from "./provider/amazon-bedrock.js"
-import {
-  CerebrasPlugin,
-  KiloPlugin,
-  LLMGatewayPlugin,
-  NvidiaPlugin,
-  ZenmuxPlugin,
-} from "./provider/attribution.js"
+import { CerebrasPlugin, KiloPlugin, LLMGatewayPlugin, NvidiaPlugin, ZenmuxPlugin } from "./provider/attribution.js"
 import { AzurePlugin } from "./provider/azure.js"
 import { ChatGPTPlugin } from "./provider/chatgpt.js"
 import { ClaudeAgentPlugin } from "./provider/claude-agent/index.js"
@@ -25,7 +19,6 @@ import { OpenAIPlugin } from "./provider/openai.js"
 import { OpenAIContextCapsPlugin } from "./provider/openai-context-caps.js"
 import { OpenRouterPlugin } from "./provider/openrouter.js"
 import { SnowflakeCortexPlugin } from "./provider/snowflake-cortex.js"
-import { OpencodePlugin } from "./provider/opencode.js"
 import { PoePlugin } from "./provider/poe.js"
 import { PromptCacheKeyPlugin } from "./provider/prompt-cache-key.js"
 import { SapAICorePlugin } from "./provider/sap-ai-core.js"
@@ -33,6 +26,9 @@ import { VLLMPlugin } from "./provider/vllm.js"
 import { XAIPlugin } from "./provider/xai.js"
 import type { PluginInternal } from "./internal.js"
 
+// The OpenCode Console provider (Zen, Go and the signed-out free tier) is left out of this build: it sends prompts,
+// config and usage to opencode.ai without any setup. Every other provider stays dormant until credentials are added,
+// and the egress guard blocks those that are not on a private network.
 export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   AmazonBedrockPlugin,
   AzurePlugin,
@@ -53,7 +49,6 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   NeonPlugin,
   NvidiaPlugin,
   OllamaPlugin,
-  OpencodePlugin,
   SnowflakeCortexPlugin,
   OpenAIPlugin,
   OpenAIContextCapsPlugin,

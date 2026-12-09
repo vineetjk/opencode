@@ -51,6 +51,9 @@ export interface ListenOptions {
  */
 export const listen = Effect.fn("Iroh.listen")(function* (admit: Effect.Effect<boolean>, options?: ListenOptions) {
   const testing = yield* Testing
+  // This build never binds Iroh outside tests: even with custom relays it publishes its address to n0's discovery
+  // servers. Machines connect over WebSockets only.
+  if (!testing.offline) return yield* Effect.fail(new Error("Iroh is disabled in this build"))
   const identity = yield* Identity.Service
   const services = yield* Effect.context<Machines.Service | Identity.Service>()
   const binding = yield* Effect.tryPromise(() => testing.load())

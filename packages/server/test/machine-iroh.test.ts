@@ -423,36 +423,24 @@ const recordingBinding = (calls: string[]): Binding => {
   }
 }
 
-it.live("configures Iroh.listen relay modes in the required preset order", () =>
+it.live("never binds Iroh outside tests, whatever relays are configured", () =>
   Effect.gen(function* () {
     const server = yield* home(true)
-    const run = (relays?: ReadonlyArray<string> | false) =>
-      Effect.gen(function* () {
-        const calls: string[] = []
-        yield* Effect.scoped(
-          Iroh.listen(Effect.succeed(true), relays === undefined ? undefined : { relays }).pipe(
-            Effect.provide(server.context),
-            Effect.provideService(Iroh.Testing, {
-              offline: false,
-              load: async () => recordingBinding(calls),
-              watch: () => {},
-            }),
-          ),
-        )
-        return calls
-      })
-
-    expect(yield* run(undefined)).toEqual(["applyN0", "secretKey", "alpns", "bind"])
-    expect(yield* run(false)).toEqual(["applyN0DisableRelay", "secretKey", "alpns", "bind"])
-    expect(yield* run([])).toEqual(["applyN0DisableRelay", "secretKey", "alpns", "bind"])
-    expect(yield* run(["https://relay-a.example", "http://127.0.0.1:3340"])).toEqual([
-      "applyN0",
-      "customFromUrls:https://relay-a.example,http://127.0.0.1:3340",
-      "relayMode:custom(https://relay-a.example,http://127.0.0.1:3340)",
-      "secretKey",
-      "alpns",
-      "bind",
-    ])
+    const calls: string[] = []
+    const exit = yield* Effect.exit(
+      Effect.scoped(
+        Iroh.listen(Effect.succeed(true), { relays: ["https://relay-a.example"] }).pipe(
+          Effect.provide(server.context),
+          Effect.provideService(Iroh.Testing, {
+            offline: false,
+            load: async () => recordingBinding(calls),
+            watch: () => {},
+          }),
+        ),
+      ),
+    )
+    expect(Exit.isFailure(exit)).toBe(true)
+    expect(calls).toEqual([])
   }),
 )
 
@@ -470,45 +458,17 @@ const relayedChunkBytes = (machines: Machines.Interface, id: Environment.ID) =>
     return machines.transferPolicy({ target: id }).chunkBytes()
   })
 
-it.live("wires experimental.machine_relays into Iroh.listen and appends iroh after URLs in invites", () =>
+it.live("keeps invites WebSocket-only when experimental.machine_relays is set", () =>
   Effect.gen(function* () {
     const calls: string[] = []
-    const relays = ["https://relay.example.com"]
     const server = yield* home(true, {
-      relays,
+      relays: ["https://relay.example.com"],
       testing: { offline: false, load: async () => recordingBinding(calls) },
     })
     const urlReach = [{ type: "url" as const, url: "wss://home.example/api/experimental/machine/link" }]
     const added = yield* Effect.promise(() => server.api.experimental.machine.add({ name: "gpu", reach: urlReach }))
-    const decoded = Option.getOrThrow(Join.decode(added.join))
-    expect(added.reach).toEqual([...urlReach, { type: "iroh", relays }])
-    expect(decoded.reach).toEqual([...urlReach, { type: "iroh", relays }])
-    expect(yield* relayedChunkBytes(server.machines, Environment.ID.make("gpu"))).toBe(
-      Machines.relayPolicy(true, "custom").chunkBytes,
-    )
-    expect(calls).toEqual([
-      "applyN0",
-      "customFromUrls:https://relay.example.com",
-      "relayMode:custom(https://relay.example.com)",
-      "secretKey",
-      "alpns",
-      "bind",
-    ])
-
-    // Disabling relays calls applyN0DisableRelay and omits `relays` from the invite reach entry.
-    const disabledCalls: string[] = []
-    const disabled = yield* home(true, {
-      relays: false,
-      testing: { offline: false, load: async () => recordingBinding(disabledCalls) },
-    })
-    const addedDisabled = yield* Effect.promise(() =>
-      disabled.api.experimental.machine.add({ name: "gpu", reach: urlReach }),
-    )
-    expect(addedDisabled.reach).toEqual([...urlReach, { type: "iroh" }])
-    expect(yield* relayedChunkBytes(disabled.machines, Environment.ID.make("gpu"))).toBe(
-      Machines.relayPolicy(true, "public").chunkBytes,
-    )
-    expect(disabledCalls).toEqual(["applyN0DisableRelay", "secretKey", "alpns", "bind"])
+    expect(added.reach).toEqual(urlReach)
+    expect(calls).toEqual([])
   }),
 )
 
