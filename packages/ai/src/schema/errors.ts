@@ -382,6 +382,8 @@ export class AIError extends Schema.TaggedError<AIError>()("AI.Error", {
       // A WebSocket acknowledgment marks delivery accepted before model output may exist.
       // Read failures can still recover; the caller chooses retry versus continuation from durable output.
       case "Transport":
+        // The egress guard refused the destination before sending; every retry is refused the same way.
+        if (this.reason.code === "EGRESS_BLOCKED") return false
         return (
           this.reason.delivery !== "rejected" &&
           (this.reason.delivery !== "accepted" || this.reason.operation === "read")
