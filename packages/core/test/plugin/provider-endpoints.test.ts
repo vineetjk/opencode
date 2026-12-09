@@ -73,4 +73,16 @@ describe("endpoints", () => {
     expect(endpoint?.baseURL).toBe("http://10.0.0.99:8000/v1")
     expect(endpoint?.apiKey).toBe("k")
   })
+
+  test("reads the header a gateway takes the key in", () => {
+    const [endpoint] = EndpointDiscovery.endpoints([
+      document({
+        "company-gw": {
+          package: compatible,
+          settings: { baseURL: "https://gw.example/v1", apiKeyHeader: "api-key" },
+        },
+      }),
+    ])
+    expect(endpoint?.apiKeyHeader).toBe("api-key")
+  })
 })

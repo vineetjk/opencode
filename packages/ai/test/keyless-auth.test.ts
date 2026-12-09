@@ -86,3 +86,19 @@ describe("apiKey: false", () => {
     expect(lastHeaders().get("authorization")).toBeNull()
   })
 })
+
+describe("apiKeyHeader", () => {
+  test("an OpenAI-compatible model sends the key in the named header instead of Authorization", async () => {
+    const model = OpenAICompatible.model("local", { apiKey: "secret", apiKeyHeader: "api-key", baseURL: baseURL() })
+    const response = await ai.generate({ model, prompt: "hi" })
+    expect(Message.text(response.message)).toBe("ok")
+    expect(lastHeaders().get("api-key")).toBe("secret")
+    expect(lastHeaders().get("authorization")).toBeNull()
+  })
+
+  test("without it the key goes in Authorization: Bearer", async () => {
+    const model = OpenAICompatible.model("local", { apiKey: "secret", baseURL: baseURL() })
+    await ai.generate({ model, prompt: "hi" })
+    expect(lastHeaders().get("authorization")).toBe("Bearer secret")
+  })
+})

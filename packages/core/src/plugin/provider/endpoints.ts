@@ -35,6 +35,8 @@ export type Endpoint = {
   readonly id: string
   readonly baseURL: string
   readonly apiKey?: string
+  /** `settings.apiKeyHeader`: the header the key goes in instead of `Authorization: Bearer`. */
+  readonly apiKeyHeader?: string
   readonly env: readonly string[]
   /** Config keys naming a server model under another name, by server model ID. They take its place in the list. */
   readonly aliases: ReadonlyMap<string, readonly string[]>
@@ -84,7 +86,11 @@ export const Plugin = define({
           : (endpoint.apiKey ?? endpoint.env.map((name) => process.env[name]).find(Boolean))
       const request = HttpClientRequest.get(`${endpoint.baseURL}/models`).pipe(
         HttpClientRequest.acceptJson,
-        (request) => (key ? HttpClientRequest.bearerToken(request, key) : request),
+        (request) => {
+          if (!key) return request
+          if (endpoint.apiKeyHeader) return HttpClientRequest.setHeader(request, endpoint.apiKeyHeader, key)
+          return HttpClientRequest.bearerToken(request, key)
+        },
       )
       const body = yield* http.execute(request).pipe(
         Effect.flatMap((response) => response.json),
@@ -165,6 +171,8 @@ export function endpoints(entries: readonly Entry[]): readonly Endpoint[] {
         id,
         baseURL,
         apiKey: typeof settings?.apiKey === "string" && settings.apiKey ? settings.apiKey : undefined,
+        apiKeyHeader:
+          typeof settings?.apiKeyHeader === "string" && settings.apiKeyHeader ? settings.apiKeyHeader : undefined,
         env: declared.findLast((item) => item.env !== undefined)?.env ?? [],
         aliases,
       },

@@ -7,15 +7,21 @@ export type { OpenResponsesOptionsInput, OpenResponsesNativeOptionsInput } from 
 /** A host that serves Open Responses at `baseURL`. */
 export const openaiCompatibleResponses = ({
   provider,
+  apiKeyHeader,
   ...settings
 }: Provider.Settings<OpenResponsesNativeOptionsInput> & {
   readonly baseURL: string
   /** The provider models report and `native` is keyed by. */
   readonly provider?: string
+  /**
+   * The header the key is sent in, for gateways that don't take `Authorization: Bearer`, such as `api-key`. Another
+   * header gets the bare key, with no `Bearer` prefix.
+   */
+  readonly apiKeyHeader?: string
 }) =>
   Provider.make({
     id: provider ?? "openai-compatible",
-    auth: Provider.apiKey([]),
+    auth: Provider.apiKey([], apiKeyHeader ? { header: apiKeyHeader.toLowerCase() } : {}),
     apis: {
       language: OpenResponses.api.with<OpenResponsesNativeOptionsInput>({ options: statelessResponses }),
     },

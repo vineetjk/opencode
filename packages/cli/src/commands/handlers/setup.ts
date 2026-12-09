@@ -17,7 +17,13 @@ import { resolveConfigPath } from "./mcp/add"
 const compatible = "@opencode/ai/providers/openai-compatible"
 const packages = new Set([compatible, `${compatible}/responses`])
 
-type Endpoint = { readonly id: string; readonly name: string; readonly baseURL: string }
+type Endpoint = {
+  readonly id: string
+  readonly name: string
+  readonly baseURL: string
+  /** `settings.apiKeyHeader`, when the server takes the key in another header than `Authorization: Bearer`. */
+  readonly header?: string
+}
 
 export default Runtime.handler(
   Commands.commands.setup,
@@ -83,7 +89,8 @@ const edit = Effect.fn("cli.setup.edit")(function* (
   yield* update(file, (text) => {
     const named = edits(text, ["providers", details.id, "name"], details.name)
     const packaged = current ? named : edits(named, ["providers", details.id, "package"], compatible)
-    return edits(packaged, ["providers", details.id, "settings", "baseURL"], details.baseURL)
+    const located = edits(packaged, ["providers", details.id, "settings", "baseURL"], details.baseURL)
+    return edits(located, ["providers", details.id, "settings", "apiKeyHeader"], details.header)
   })
   yield* reload(client)
   if (details.key) yield* saveKey(client, details.id, details.key)
@@ -131,7 +138,7 @@ const ask = Effect.fn("cli.setup.ask")(function* (endpoints: readonly Endpoint[]
           : "API key (leave empty if the endpoint has none)",
       }),
     )
-    const details = { id: current?.id ?? providerID(name), name, baseURL, key }
+    const details = { id: current?.id ?? providerID(name), name, baseURL, key, header: current?.header }
 
     yield* allowHost(new URL(baseURL).hostname)
     // The saved key can't be read back, so an edit that keeps it is checked by the model list after saving.
@@ -139,7 +146,9 @@ const ask = Effect.fn("cli.setup.ask")(function* (endpoints: readonly Endpoint[]
     const check = yield* test(baseURL, key)
     if (!check.error) {
       log.success(`Connected. The server lists ${check.models.length} model(s).`)
-      return details
+      if (check.header)
+        log.info(`The server takes the key in the ${check.header} header, so OpenCode will send it there.`)
+      return { ...details, header: check.header }
     }
     log.error(check.error)
     const next = yield* prompt<string>(() =>
@@ -239,30 +248,46 @@ const allowHost = Effect.fn("cli.setup.allow")(function* (host: string) {
   log.success(`Allowed ${host} (listed in ${Egress.userFile()})`)
 })
 
-/** Asks the endpoint for its model list, so a wrong URL or key shows up before anything is saved. */
+// Where a key can go, in the order they are tried: the OpenAI standard first, then the usual gateway headers
+// (Azure and API Management use `api-key`, Kong uses `apikey`).
+const keyHeaders = [undefined, "api-key", "x-api-key", "apikey"] as const
+
+/**
+ * Asks the endpoint for its model list, so a wrong URL or key shows up before anything is saved. When the server
+ * refuses the key as `Authorization: Bearer`, the other headers are tried, and the one it accepts is returned.
+ */
 const test = Effect.fn("cli.setup.test")(function* (baseURL: string, key: string) {
   const progress = spinner()
   progress.start(`Checking ${baseURL}/models`)
   const result = yield* Effect.tryPromise(async () => {
-    const response = await fetch(`${baseURL}/models`, {
-      headers: { accept: "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
-      signal: AbortSignal.timeout(15_000),
-    })
-    if (response.status === 401 || response.status === 403)
-      return { error: `The server refused the API key (HTTP ${response.status}).`, models: [] }
-    if (!response.ok) return { error: `The server answered HTTP ${response.status}.`, models: [] }
-    const body: unknown = await response.json()
-    const data = typeof body === "object" && body !== null && "data" in body ? body.data : undefined
-    if (!Array.isArray(data)) return { error: "The server's /models answer is not a model list.", models: [] }
-    return { error: undefined, models: data }
-  }).pipe(
-    Effect.catch((cause) =>
-      Effect.succeed({ error: `Could not reach ${baseURL}: ${errorMessage(cause)}`, models: [] as unknown[] }),
-    ),
-  )
+    for (const header of key ? keyHeaders : [undefined]) {
+      const response = await fetch(`${baseURL}/models`, {
+        headers: {
+          accept: "application/json",
+          ...(key ? (header ? { [header]: key } : { authorization: `Bearer ${key}` }) : {}),
+        },
+        signal: AbortSignal.timeout(15_000),
+      })
+      if (response.status === 401 || response.status === 403) continue
+      if (!response.ok) return failed(`The server answered HTTP ${response.status}.`)
+      const body: unknown = await response.json()
+      const data = typeof body === "object" && body !== null && "data" in body ? body.data : undefined
+      if (!Array.isArray(data)) return failed("The server's /models answer is not a model list.")
+      return { error: undefined, models: data, header }
+    }
+    return failed(
+      key
+        ? "The server refused the API key in every header tried (Authorization: Bearer, api-key, x-api-key, apikey)."
+        : "The server needs an API key.",
+    )
+  }).pipe(Effect.catch((cause) => Effect.succeed(failed(`Could not reach ${baseURL}: ${errorMessage(cause)}`))))
   progress.stop(result.error ? "Check failed" : "Check passed", result.error ? 1 : 0)
   return result
 })
+
+function failed(error: string) {
+  return { error, models: [] as unknown[], header: undefined as string | undefined }
+}
 
 const saveKey = Effect.fn("cli.setup.key")(function* (client: OpenCodeClient, id: string, key: string) {
   // The server lists the endpoint's integration once it has read the new config.
@@ -333,11 +358,23 @@ function edits(text: string, path: (string | number)[], value: unknown) {
 /** The endpoints this menu manages: config providers using the OpenAI-compatible package with a base URL. */
 function list(config: Config): Endpoint[] {
   return Object.entries(config.providers ?? {}).flatMap(([id, value]) => {
-    const provider = value as { name?: unknown; package?: unknown; settings?: { baseURL?: unknown } }
+    const provider = value as {
+      name?: unknown
+      package?: unknown
+      settings?: { baseURL?: unknown; apiKeyHeader?: unknown }
+    }
     if (typeof provider.package !== "string" || !packages.has(provider.package)) return []
     const baseURL = provider.settings?.baseURL
     if (typeof baseURL !== "string") return []
-    return [{ id, name: typeof provider.name === "string" && provider.name ? provider.name : id, baseURL }]
+    const header = provider.settings?.apiKeyHeader
+    return [
+      {
+        id,
+        name: typeof provider.name === "string" && provider.name ? provider.name : id,
+        baseURL,
+        header: typeof header === "string" && header ? header : undefined,
+      },
+    ]
   })
 }
 

@@ -82,6 +82,9 @@ opencode setup
   host gets `/v1` added) and the API key. It checks `GET <baseURL>/models`, saves the endpoint as provider
   `company-<name>` in your global `opencode.json`, stores the key in OpenCode's credential store (not in the file), and
   lists the models it found.
+- The key is sent as `Authorization: Bearer <key>`. If the server refuses that, setup tries the `api-key`,
+  `x-api-key` and `apikey` headers, and saves the one that works as `settings.apiKeyHeader` (you can also set it by
+  hand, e.g. `"apiKeyHeader": "api-key"`).
 - If the host is not a private address, it asks to allow it and adds it to `egress-allow.txt` in your config folder.
   The running service picks that up without a restart.
 - **Choose the default model**, **Show available models**, **Edit** (URL or key) and **Remove** are in the same menu.

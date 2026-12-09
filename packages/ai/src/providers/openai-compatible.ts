@@ -10,17 +10,23 @@ import type { OpenAINativeOptionsInput } from "./openai-options.js"
 /** A host that serves the OpenAI API at `baseURL`. */
 export const openaiCompatible = ({
   provider,
+  apiKeyHeader,
   ...settings
 }: Provider.Settings<OpenAINativeOptionsInput> & {
   readonly baseURL: string
   /** The provider models report and `native` is keyed by. */
   readonly provider?: string
+  /**
+   * The header the key is sent in, for gateways that don't take `Authorization: Bearer`, such as `api-key`. Another
+   * header gets the bare key, with no `Bearer` prefix.
+   */
+  readonly apiKeyHeader?: string
 }) =>
   Provider.make({
     id: provider ?? "openai-compatible",
     name: "OpenAI-compatible",
     requireBaseURL: true,
-    auth: Provider.apiKey([]),
+    auth: Provider.apiKey([], apiKeyHeader ? { header: apiKeyHeader.toLowerCase() } : {}),
     apis: {
       language: OpenAICompatibleChat.api.with<OpenAINativeOptionsInput>({}),
       image: OpenAIImages.api,
