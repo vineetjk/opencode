@@ -1,6 +1,6 @@
 name: private-release
 
-# Builds the private Windows release and publishes it as a GitHub Release.
+# Builds the private Windows release of opencode.exe and publishes it as a GitHub Release.
 #
 # Start it either way:
 #   - push a tag:   git tag v2.4.6-private.1 && git push origin v2.4.6-private.1
@@ -79,39 +79,8 @@ jobs:
             out/*.msi
           if-no-files-found: error
 
-  # The Rust terminal client is optional: the release goes out without it if it fails to build.
-  native:
-    name: opencode-native.exe (optional)
-    runs-on: windows-2025
-    timeout-minutes: 90
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: ./.github/actions/setup-bun
-      # rustup reads rust-toolchain.toml; `bun run cargo` first fetches OpenTUI's native library from its release.
-      - name: Install Rust
-        working-directory: packages/cli-rs
-        shell: bash
-        run: rustup toolchain install
-      - name: Build
-        working-directory: packages/cli-rs
-        shell: bash
-        run: bun run cargo build --locked --profile dist --bin opencode-native
-      - name: Package
-        shell: bash
-        run: |
-          version="${VERSION#v}"
-          mkdir -p out
-          cp packages/cli-rs/target/dist/opencode-native.exe "out/opencode-native-private-${version}-windows-x64.exe"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: native-windows-x64
-          path: out/*.exe
-          if-no-files-found: error
-
   release:
-    needs: [cli, native]
-    if: ${{ !cancelled() && needs.cli.result == 'success' }}
+    needs: [cli]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -139,7 +108,6 @@ jobs:
           - \`opencode-private-${version}-windows-x64.zip\`: the program, config templates and \`install.ps1\`.
 
           Use \`-windows-arm64\` for ARM laptops (no MSI) and \`-windows-x64-baseline\` for CPUs without AVX2.
-          \`opencode-native-*.exe\` is the optional Rust terminal client; put it next to opencode.exe.
           EOF
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" assets/* --clobber
