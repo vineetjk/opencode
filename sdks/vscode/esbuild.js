@@ -24,7 +24,7 @@ const esbuildProblemMatcherPlugin = {
 }
 
 async function main() {
-  const ctx = await esbuild.context({
+  const host = await esbuild.context({
     entryPoints: ["src/extension.ts"],
     bundle: true,
     format: "cjs",
@@ -40,11 +40,34 @@ async function main() {
       esbuildProblemMatcherPlugin,
     ],
   })
+  // The chat panel runs in a browser sandbox: its own bundle, with its stylesheet next to it.
+  const webview = await esbuild.context({
+    entryPoints: { webview: "webview/main.ts" },
+    bundle: true,
+    format: "iife",
+    minify: production,
+    sourcemap: !production,
+    sourcesContent: false,
+    platform: "browser",
+    target: "es2022",
+    outdir: "dist",
+    logLevel: "silent",
+    plugins: [esbuildProblemMatcherPlugin],
+  })
+  const css = await esbuild.context({
+    entryPoints: { webview: "webview/style.css" },
+    bundle: true,
+    minify: production,
+    outdir: "dist",
+    logLevel: "silent",
+    plugins: [esbuildProblemMatcherPlugin],
+  })
+  const contexts = [host, webview, css]
   if (watch) {
-    await ctx.watch()
+    await Promise.all(contexts.map((ctx) => ctx.watch()))
   } else {
-    await ctx.rebuild()
-    await ctx.dispose()
+    await Promise.all(contexts.map((ctx) => ctx.rebuild()))
+    await Promise.all(contexts.map((ctx) => ctx.dispose()))
   }
 }
 

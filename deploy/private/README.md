@@ -144,6 +144,7 @@ ARM64 and publishes them as a GitHub Release. Each Windows target gets:
 | `opencode-private-<version>-windows-x64.msi` | ~115 MB | Installer. Per user, no administrator rights, adds `opencode` to `PATH`, upgrades older versions, and appears in Installed apps for removal. Not built for ARM64. |
 | `opencode-private-<version>-windows-x64.exe` | ~245 MB | The program alone. Rename it to `opencode.exe` and put it on your `PATH`.                                                                                         |
 | `opencode-private-<version>-windows-x64.zip` | ~105 MB | The program, the config templates, this guide and `install.ps1`.                                                                                                  |
+| `rockycoder-<version>.vsix`                  | ~60 KB  | The RockyCoder VS Code extension: a chat panel that uses the installed program. See `sdks/vscode/README.md`.                                                      |
 
 The MSI installs to `%LOCALAPPDATA%\Programs\opencode` and puts the config templates in its `config-templates`
 folder. Neither the MSI nor the `.exe` is code-signed, so Windows SmartScreen asks for confirmation (**More info** >
@@ -170,6 +171,14 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 It copies the executables to `%LOCALAPPDATA%\Programs\opencode` and adds that folder to your `PATH`. Then run
 `opencode setup` in a new terminal.
+
+## VS Code: RockyCoder
+
+`rockycoder-<version>.vsix` from the release is a chat panel for VS Code, in the style of the Claude Code extension:
+streaming answers, edit and command approvals with diffs, changed-file review, chat history, and agents generated from
+a task description into `.opencode/agents/`. It starts the installed `opencode` service and connects to it, so it uses
+the same endpoints, keys and network guard. Install it with Extensions view > `...` > **Install from VSIX...**; details
+in [`sdks/vscode/README.md`](../../sdks/vscode/README.md).
 
 ## Build
 

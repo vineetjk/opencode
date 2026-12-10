@@ -79,8 +79,36 @@ jobs:
             out/*.msi
           if-no-files-found: error
 
+  vscode:
+    name: RockyCoder VS Code extension
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      # Installs the monorepo's dependencies: the extension bundles packages/client from source.
+      - uses: ./.github/actions/setup-bun
+      - name: Build, test and package
+        working-directory: sdks/vscode
+        run: |
+          bun install --frozen-lockfile
+          version="${VERSION#v}"
+          # VS Code only accepts major.minor.patch, so 2.4.6-private.5 becomes 2.4.6005.
+          build=$(printf '%s' "$version" | grep -oE '[0-9]+$' || echo 0)
+          IFS=. read -r major minor patch <<< "${version%%-*}"
+          npm pkg set version="${major}.${minor}.$((patch * 1000 + build))"
+          bun run typecheck
+          bun run test
+          bun run package
+          mkdir -p ../../out
+          cp dist/rockycoder.vsix "../../out/rockycoder-${version}.vsix"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vscode
+          path: out/*.vsix
+          if-no-files-found: error
+
   release:
-    needs: [cli]
+    needs: [cli, vscode]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -108,6 +136,9 @@ jobs:
           - \`opencode-private-${version}-windows-x64.zip\`: the program, config templates and \`install.ps1\`.
 
           Use \`-windows-arm64\` for ARM laptops (no MSI) and \`-windows-x64-baseline\` for CPUs without AVX2.
+
+          **VS Code:** \`rockycoder-${version}.vsix\` is the RockyCoder chat extension. Install the program above first,
+          then in VS Code: Extensions view > \`...\` menu > Install from VSIX.
           EOF
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" assets/* --clobber

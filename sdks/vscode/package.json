@@ -1,108 +1,223 @@
 {
-  "name": "opencode",
-  "displayName": "opencode",
-  "description": "opencode for VS Code",
+  "name": "rockycoder",
+  "displayName": "RockyCoder",
+  "description": "AI coding agent for VS Code that runs on your company's own models. Built on a private OpenCode build: no telemetry, private-network only.",
   "version": "2.4.6",
-  "publisher": "sst-dev",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/sst/opencode"
-  },
+  "publisher": "rockycoder",
+  "private": true,
   "license": "MIT",
   "icon": "images/icon.png",
   "galleryBanner": {
-    "color": "#000000",
+    "color": "#1e1e1e",
     "theme": "dark"
   },
   "engines": {
     "vscode": "^1.94.0"
   },
   "categories": [
-    "Other"
+    "AI",
+    "Chat",
+    "Programming Languages"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "rockycoder",
+          "title": "RockyCoder",
+          "icon": "images/rocky.svg"
+        }
+      ]
+    },
+    "views": {
+      "rockycoder": [
+        {
+          "type": "webview",
+          "id": "rockycoder.chat",
+          "name": "Chat",
+          "icon": "images/rocky.svg"
+        }
+      ]
+    },
     "commands": [
       {
-        "command": "opencode.openTerminal",
-        "title": "Open opencode",
-        "icon": {
-          "light": "images/button-dark.svg",
-          "dark": "images/button-light.svg"
-        }
+        "command": "rockycoder.focus",
+        "title": "Open Chat",
+        "category": "RockyCoder",
+        "icon": "$(comment-discussion)"
       },
       {
-        "command": "opencode.openNewTerminal",
-        "title": "Open opencode in new tab",
-        "icon": {
-          "light": "images/button-dark.svg",
-          "dark": "images/button-light.svg"
-        }
+        "command": "rockycoder.newChat",
+        "title": "New Chat",
+        "category": "RockyCoder",
+        "icon": "$(add)"
       },
       {
-        "command": "opencode.addFilepathToTerminal",
-        "title": "Add Filepath to Terminal"
+        "command": "rockycoder.history",
+        "title": "Chat History",
+        "category": "RockyCoder",
+        "icon": "$(history)"
+      },
+      {
+        "command": "rockycoder.addSelection",
+        "title": "Add Selection to Chat",
+        "category": "RockyCoder"
+      },
+      {
+        "command": "rockycoder.addFile",
+        "title": "Add File to Chat",
+        "category": "RockyCoder"
+      },
+      {
+        "command": "rockycoder.createAgent",
+        "title": "Create Agent from a Description",
+        "category": "RockyCoder",
+        "icon": "$(person-add)"
+      },
+      {
+        "command": "rockycoder.showChanges",
+        "title": "Show Changed Files",
+        "category": "RockyCoder",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "rockycoder.setup",
+        "title": "Set Up Model Endpoints",
+        "category": "RockyCoder",
+        "icon": "$(server)"
+      },
+      {
+        "command": "rockycoder.openTerminal",
+        "title": "Open in Terminal",
+        "category": "RockyCoder",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "rockycoder.reconnect",
+        "title": "Reconnect to the Background Service",
+        "category": "RockyCoder"
       }
     ],
     "menus": {
+      "view/title": [
+        {
+          "command": "rockycoder.newChat",
+          "when": "view == rockycoder.chat",
+          "group": "navigation@1"
+        },
+        {
+          "command": "rockycoder.history",
+          "when": "view == rockycoder.chat",
+          "group": "navigation@2"
+        },
+        {
+          "command": "rockycoder.showChanges",
+          "when": "view == rockycoder.chat",
+          "group": "navigation@3"
+        },
+        {
+          "command": "rockycoder.createAgent",
+          "when": "view == rockycoder.chat",
+          "group": "navigation@4"
+        },
+        {
+          "command": "rockycoder.setup",
+          "when": "view == rockycoder.chat",
+          "group": "more@1"
+        },
+        {
+          "command": "rockycoder.openTerminal",
+          "when": "view == rockycoder.chat",
+          "group": "more@2"
+        },
+        {
+          "command": "rockycoder.reconnect",
+          "when": "view == rockycoder.chat",
+          "group": "more@3"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "rockycoder.addSelection",
+          "when": "editorHasSelection",
+          "group": "rockycoder@1"
+        },
+        {
+          "command": "rockycoder.addFile",
+          "when": "!editorHasSelection",
+          "group": "rockycoder@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "rockycoder.addFile",
+          "when": "!explorerResourceIsFolder",
+          "group": "rockycoder@1"
+        }
+      ],
       "editor/title": [
         {
-          "command": "opencode.openNewTerminal",
+          "command": "rockycoder.focus",
           "group": "navigation"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "opencode.openTerminal",
-        "title": "Run opencode",
-        "key": "cmd+escape",
-        "mac": "cmd+escape",
-        "win": "ctrl+escape",
-        "linux": "ctrl+escape"
+        "command": "rockycoder.focus",
+        "key": "ctrl+escape",
+        "mac": "cmd+escape"
       },
       {
-        "command": "opencode.openNewTerminal",
-        "title": "Run opencode",
-        "key": "cmd+shift+escape",
-        "mac": "cmd+shift+escape",
-        "win": "ctrl+shift+escape",
-        "linux": "ctrl+shift+escape"
+        "command": "rockycoder.newChat",
+        "key": "ctrl+shift+escape",
+        "mac": "cmd+shift+escape"
       },
       {
-        "command": "opencode.addFilepathToTerminal",
-        "title": "opencode: Insert At-Mentioned",
-        "key": "cmd+alt+k",
+        "command": "rockycoder.addSelection",
+        "key": "ctrl+alt+k",
         "mac": "cmd+alt+k",
-        "win": "ctrl+alt+K",
-        "linux": "ctrl+alt+K"
+        "when": "editorTextFocus"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "RockyCoder",
+      "properties": {
+        "rockycoder.executable": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to the OpenCode program (`opencode.exe` on Windows). Leave empty to use `opencode` from your PATH, which the RockyCoder installer sets up."
+        },
+        "rockycoder.autoApproveEdits": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Let the agent edit files without asking each time. Shell commands still ask."
+        }
+      }
+    }
   },
   "scripts": {
-    "vscode:prepublish": "bun run package",
-    "compile": "bun run check-types && bun run lint && node esbuild.js",
-    "watch:esbuild": "node esbuild.js --watch",
-    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-    "package": "bun run check-types && bun run lint && node esbuild.js --production",
-    "compile-tests": "tsc -p . --outDir out",
-    "watch-tests": "tsc -p . -w --outDir out",
-    "pretest": "bun run compile-tests && bun run compile && bun run lint",
-    "check-types": "tsc --noEmit",
-    "lint": "eslint src",
-    "test": "vscode-test"
+    "build": "node esbuild.js --production",
+    "watch": "node esbuild.js --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test test",
+    "package": "node esbuild.js --production && vsce package --no-dependencies --out dist/rockycoder.vsix"
+  },
+  "dependencies": {
+    "diff": "8.0.4",
+    "dompurify": "3.4.17",
+    "marked": "18.0.11"
   },
   "devDependencies": {
-    "@types/vscode": "^1.94.0",
-    "@types/mocha": "^10.0.10",
-    "@types/node": "20.x",
-    "@typescript-eslint/eslint-plugin": "^8.31.1",
-    "@typescript-eslint/parser": "^8.31.1",
-    "eslint": "^9.25.1",
-    "esbuild": "^0.25.3",
-    "typescript": "^5.8.3",
-    "@vscode/test-cli": "^0.0.11",
-    "@vscode/test-electron": "^2.5.2"
+    "@types/node": "22.15.30",
+    "@types/vscode": "1.94.0",
+    "@vscode/vsce": "3.6.0",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.60.0",
+    "typescript": "5.8.3"
   }
 }

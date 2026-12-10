@@ -1,34 +1,56 @@
-# opencode VS Code Extension
+# RockyCoder for VS Code
 
-A Visual Studio Code extension that integrates [opencode](https://opencode.ai) directly into your development workflow.
+A chat panel for the company's private OpenCode build. It talks to your own model endpoints only: the extension
+starts the local `opencode` background service and everything goes through it, so the same egress rules apply.
 
-## Prerequisites
+## Install
 
-This extension requires the [opencode CLI](https://opencode.ai) to be installed on your system. Visit [opencode.ai](https://opencode.ai) for installation instructions.
+1. Install the program first: `opencode-private-<version>-windows-x64.msi` from the release.
+2. Run `opencode setup` once (or use **RockyCoder: Set Up Model Endpoints** inside VS Code) to add your endpoints and keys.
+3. In VS Code: Extensions view > `...` menu > **Install from VSIX...** > pick `rockycoder-<version>.vsix`.
+4. Click the RockyCoder icon in the activity bar.
 
-## Features
+If VS Code can't find the program, set **RockyCoder: Executable** (`rockycoder.executable`) to the full path of
+`opencode.exe`. By default it looks in `%LOCALAPPDATA%\Programs\opencode\` (where the MSI installs it), then on PATH.
 
-- **Quick Launch**: Use `Cmd+Esc` (Mac) or `Ctrl+Esc` (Windows/Linux) to open opencode in a split terminal view, or focus an existing terminal session if one is already running.
-- **New Session**: Use `Cmd+Shift+Esc` (Mac) or `Ctrl+Shift+Esc` (Windows/Linux) to start a new opencode terminal session, even if one is already open. You can also click the opencode button in the UI.
-- **Context Awareness**: Automatically share your current selection or tab with opencode.
-- **File Reference Shortcuts**: Use `Cmd+Option+K` (Mac) or `Alt+Ctrl+K` (Linux/Windows) to insert file references. For example, `@File#37-42`.
+## Use
 
-## Support
+| Do this                                  | How                                                                                                   |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Open the chat                            | `Ctrl+Esc` (`Cmd+Esc` on macOS), or the activity-bar icon                                             |
+| New chat                                 | `Ctrl+Shift+Esc`, or `+` in the panel                                                                 |
+| Send selected lines with the next prompt | Select code, `Ctrl+Alt+K`, or right-click > **RockyCoder: Add Selection to Chat**                     |
+| Send whole files                         | Right-click files in the Explorer > **RockyCoder: Add File to Chat**, or 📎 in the panel              |
+| Earlier chats                            | ☰ in the panel. Chats are shared with the `opencode` terminal app                                    |
+| Pick agent and model                     | The two lists under the input box                                                                     |
+| Stop a running answer                    | **Stop**                                                                                              |
+| See what changed                         | "N files changed" above the input, or **RockyCoder: Show Changed Files**; opens VS Code's diff editor |
 
-This is an early release. If you encounter issues or have feedback, please create an issue at https://github.com/anomalyco/opencode/issues.
+When the agent wants to edit a file or run a command that your rules say to ask about, a card shows the command, or the
+exact diff it would apply (**Open diff** shows it side by side). Choose **Allow once**, **Always allow** or **Deny**.
+Set `rockycoder.autoApproveEdits` to let new chats edit files without asking; commands still follow your rules.
 
-## Development
+## Agents for your tasks
 
-1. `code sdks/vscode` - Open the `sdks/vscode` directory in VS Code. **Do not open from repo root.**
-2. `bun install` - Run inside the `sdks/vscode` directory.
-3. Press `F5` to start debugging - This launches a new VS Code window with the extension loaded.
+Use ✦ in the panel (or **RockyCoder: Create Agent**) and describe the task, for example
+"review STM32 HAL code for blocking calls inside interrupts". Your model writes the agent's instructions and picks its
+access level, and RockyCoder saves it to `.opencode/agents/<name>.md` in the project:
 
-#### Making Changes
+- **read-only**: may read and report, can't edit files or run commands (reviews, audits, explanations);
+- **edit**: may edit files, asks before running commands;
+- **full**: follows your normal rules.
 
-`tsc` and `esbuild` watchers run automatically during debugging (visible in the Terminal tab). Changes to the extension are automatically rebuilt in the background.
+The agent then appears in the agent list, and the main agent can hand work to it. Edit the file to refine it, and
+commit it so the whole team gets it.
 
-To test your changes:
+## Develop
 
-1. In the debug VS Code window, press `Cmd+Shift+P`
-2. Search for `Developer: Reload Window`
-3. Reload to see your changes without restarting the debug session
+```sh
+bun install
+bun run typecheck
+bun run test          # unit tests
+bun run package       # dist/rockycoder.vsix
+```
+
+`test/controller.e2e.ts` drives the chat controller against a running server:
+`bun test/controller.e2e.ts <url> <password> <project-dir>`.
