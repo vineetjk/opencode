@@ -277,7 +277,7 @@ export class Controller {
       ...(skills.length ? { skills: skills.map((id) => ({ id })) } : {}),
       // The chat shows what the user typed and which code went with it, not the code written into the prompt.
       metadata: {
-        rockycoder: {
+        rockycode: {
           text: trimmed,
           context: attachments.filter((item) => item.text !== undefined).map((item) => item.label),
         },
@@ -666,7 +666,7 @@ export class Controller {
 
 function toMessage(message: SessionMessageInfo): Message[] {
   if (message.type === "user") {
-    const sent = typedPrompt(message.metadata?.rockycoder)
+    const sent = typedPrompt(message.metadata?.rockycode)
     return [
       {
         type: "user",

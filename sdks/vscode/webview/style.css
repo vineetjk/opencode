@@ -2,7 +2,7 @@
 
 /*
  * Follows the VS Code theme through its CSS variables, so it fits light, dark and high-contrast themes.
- * The accent is RockyCoder's own; everything else comes from the theme.
+ * The accent is RockyCode's own; everything else comes from the theme.
  */
 :root {
   --rc-accent: #d97757;

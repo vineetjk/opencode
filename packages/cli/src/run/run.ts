@@ -95,6 +95,10 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
           name: input.worktree === true ? undefined : input.worktree,
         })
   if (worktree) UI.println(UI.Style.TEXT_DIM + "worktree " + worktree.root + UI.Style.TEXT_NORMAL)
+  // A local server may have just started, before endpoint discovery lists its models. A server named with --server is
+  // used as it is, without a catalog preflight.
+  if (input.server.standalone || input.server.service)
+    await waitForModel(client, worktree ? { directory: worktree.directory } : location, explicit?.model)
   const target = await resolveSessionTarget({
     client,
     location: worktree ? { directory: worktree.directory } : location,
@@ -143,6 +147,27 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     renderTool: (part) => renderTool(part, target.location.directory),
     renderToolError: (part) => renderToolError(part, target.location.directory),
   }).catch((error) => reportRunError(input, errorMessage(error), target.session.id))
+}
+
+/**
+ * Waits until the requested model, or any model, is listed. Providers whose models are discovered from their endpoint
+ * fill in after the Location starts, and a one-shot run would otherwise race them. Gives up after 15 seconds and lets the
+ * run report the missing model.
+ */
+async function waitForModel(
+  client: ReturnType<typeof OpenCode.make>,
+  location: { readonly directory: string },
+  wanted: { readonly providerID: string; readonly modelID: string } | undefined,
+) {
+  const deadline = Date.now() + 15_000
+  while (Date.now() < deadline) {
+    const models = await client.model.list({ location }).catch(() => undefined)
+    const ready = wanted
+      ? models?.data.some((model) => model.providerID === wanted.providerID && model.id === wanted.modelID)
+      : (models?.data.length ?? 0) > 0
+    if (ready) return
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
 }
 
 export function mergeInput(message: string | undefined, piped: string | undefined) {

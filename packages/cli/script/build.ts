@@ -19,6 +19,8 @@ import { bundledModelsSnapshot, modelsSnapshotPlugin } from "../../core/script/m
 
 const dir = path.resolve(import.meta.dirname, "..")
 const binary = "opencode"
+// The command users run. This private build ships as RockyCode; targets keep their upstream names.
+const executable = "rockycode"
 const outdir = path.resolve(
   dir,
   process.argv.find((arg) => arg.startsWith("--outdir="))?.slice("--outdir=".length) ?? "dist",
@@ -228,7 +230,7 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
       autoloadPackageJson: true,
       target: target.replace(binary, "bun") as Bun.Build.CompileTarget,
       ...(executablePath ? { executablePath } : {}),
-      outfile: path.join(outdir, name, "bin", binary),
+      outfile: path.join(outdir, name, "bin", executable),
       execArgv: [
         "--smol",
         `--user-agent=opencode/${Script.channel}/${Script.version}/cli`,
@@ -240,7 +242,7 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
     },
     define: {
       OPENCODE_VERSION: `'${Script.version}'`,
-      OPENCODE_CLI_NAME: "'opencode'",
+      OPENCODE_CLI_NAME: `'${executable}'`,
       OPENCODE_CHANNEL: `'${Script.channel}'`,
       OPENCODE_ARTIFACT: `'cli'`,
       ...(highlights ? { OPENCODE_RELEASE_HIGHLIGHTS: JSON.stringify(highlights) } : {}),
@@ -256,7 +258,10 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
     process.exit(1)
   }
   verifySimulationGraph(simulationInputs)
-  await NativeArch.verify(path.join(outdir, name, "bin", item.os === "win32" ? `${binary}.exe` : binary), item.arch)
+  await NativeArch.verify(
+    path.join(outdir, name, "bin", item.os === "win32" ? `${executable}.exe` : executable),
+    item.arch,
+  )
 
   await Bun.write(
     path.join(outdir, name, "package.json"),

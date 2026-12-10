@@ -1,4 +1,8 @@
-# Private build of OpenCode
+# RockyCode: private build of OpenCode
+
+RockyCode is this fork's name: the command is `rockycode` (`rockycode.exe` on Windows) and the VS Code extension is
+RockyCode. Settings stay in OpenCode's folders (`~/.config/opencode`, `/etc/opencode`, `.opencode/` in projects, and the
+`OPENCODE_*` environment variables), so existing setups keep working and upstream changes still merge cleanly.
 
 This fork is built to run inside a company network with company-hosted models. Nothing it does on its own sends data
 to opencode.ai or any other outside service, and a network guard inside the app refuses connections to public hosts.
@@ -9,7 +13,7 @@ to opencode.ai or any other outside service, and a network guard inside the app 
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Telemetry                   | OTLP log and trace export when `OTEL_EXPORTER_OTLP_*` is set                                                                                     | Exporter removed (TypeScript and Rust CLIs). Logs stay in the local log file.                                    |
 | Crash reporting             | Sentry in the web app and desktop app when built with a DSN                                                                                      | Removed. The error page has no Report button.                                                                    |
-| Self-update                 | CLI checks `opencode.ai/update` and installs through npm, Homebrew, WinGet or `curl \| bash`; the desktop app uses an update feed on opencode.ai | Disabled. `opencode upgrade` explains that updates are off.                                                      |
+| Self-update                 | CLI checks `opencode.ai/update` and installs through npm, Homebrew, WinGet or `curl \| bash`; the desktop app uses an update feed on opencode.ai | Disabled. `rockycode upgrade` explains that updates are off.                                                     |
 | What's New                  | Desktop app downloads `opencode.ai/changelog.json` after an update                                                                               | Never fetched.                                                                                                   |
 | Model catalog               | Refreshed from `models.opencode.ai` every few minutes                                                                                            | Uses the catalog bundled in the binary. Refreshes only from an internal mirror you set in `OPENCODE_MODELS_URL`. |
 | OpenCode Console / Zen / Go | Built-in provider that works signed-out and sends prompts to opencode.ai                                                                         | Not registered.                                                                                                  |
@@ -17,7 +21,7 @@ to opencode.ai or any other outside service, and a network guard inside the app 
 | Machines over Iroh          | Uses n0's public relays and discovery servers                                                                                                    | Iroh is never started; machines connect over WebSockets only.                                                    |
 | Notification icon           | Loaded from opencode.ai                                                                                                                          | Loaded from the app's own files.                                                                                 |
 | **Network guard**           | —                                                                                                                                                | New. See below.                                                                                                  |
-| **Model setup**             | Model names typed into config by hand                                                                                                            | `opencode setup` menu, and models discovered from each endpoint's `/models`.                                     |
+| **Model setup**             | Model names typed into config by hand                                                                                                            | `rockycode setup` menu, and models discovered from each endpoint's `/models`.                                    |
 
 ## Network guard
 
@@ -30,17 +34,17 @@ opens must go to:
   `fe80::/10`;
 - an internal-only DNS name ending in `.local`, `.internal`, `.lan`, `.localhost` or `.home.arpa`;
 - or a host listed in an allowlist: the `OPENCODE_EGRESS_ALLOW` environment variable, `egress-allow.txt` in your
-  config folder (`opencode setup` adds hosts there), or `egress-allow.txt` in the system config folder (`/etc/opencode`,
+  config folder (`rockycode setup` adds hosts there), or `egress-allow.txt` in the system config folder (`/etc/opencode`,
   `/Library/Application Support/opencode`, `C:\ProgramData\opencode`) for administrators.
 
 Anything else fails before a byte is sent, with an error naming the host:
 
 ```text
 EGRESS_BLOCKED: Blocked outbound fetch connection to api.openai.com: this build only reaches private networks.
-To allow it, run opencode setup, or add the host to egress-allow.txt in your config folder.
+To allow it, run rockycode setup, or add the host to egress-allow.txt in your config folder.
 ```
 
-If your model servers have company DNS names, `opencode setup` offers to allow them. To do it by hand, put one host
+If your model servers have company DNS names, `rockycode setup` offers to allow them. To do it by hand, put one host
 per line in `egress-allow.txt` in your config folder (`~/.config/opencode/`, or `%USERPROFILE%\.config\opencode\` on
 Windows). Exact names and `*.` wildcards are supported:
 
@@ -56,13 +60,13 @@ a route by itself, so a repository's config cannot send code to a host you did n
 
 ### What the guard does not cover
 
-The guard runs inside the OpenCode process. These have their own network stack:
+The guard runs inside the RockyCode process. These have their own network stack:
 
 - commands the agent runs in the shell tool (`curl`, `git push`, `npm install`, ...), language servers, formatters and
   stdio MCP servers;
 - the desktop app's built-in browser panel.
 
-For a hard guarantee, also block outbound traffic at the network: run OpenCode on machines whose firewall or egress
+For a hard guarantee, also block outbound traffic at the network: run RockyCode on machines whose firewall or egress
 proxy only reaches your internal ranges. The policies below stop agents from using the browser and `webfetch`.
 
 Syntax highlighting for some languages in the terminal UI downloads tree-sitter grammars from GitHub the first time a
@@ -75,7 +79,7 @@ downloads (which carry no project data) to happen.
 Run the setup menu and follow the prompts:
 
 ```bash
-opencode setup
+rockycode setup
 ```
 
 - **Add a model endpoint:** give it a name (`LLM`, `Vision`, ...), the base URL (`http://10.0.0.21:8000/v1`; a bare
@@ -136,17 +140,21 @@ plugins and MCP servers. To approve an MCP server or plugin, add an `allow` stat
 
 ## Release with GitHub Actions
 
-`.github/workflows/private-release.yml` builds `opencode.exe` for Windows x64, x64-baseline (CPUs without AVX2) and
-ARM64 and publishes them as a GitHub Release. Each Windows target gets:
+`.github/workflows/private-release.yml` builds RockyCode for Windows x64, x64-baseline (CPUs without AVX2) and ARM64,
+and for Ubuntu x64, and publishes them as a GitHub Release with the VS Code extension:
 
-| File                                         | Size    | What it is                                                                                                                                                        |
-| -------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `opencode-private-<version>-windows-x64.msi` | ~115 MB | Installer. Per user, no administrator rights, adds `opencode` to `PATH`, upgrades older versions, and appears in Installed apps for removal. Not built for ARM64. |
-| `opencode-private-<version>-windows-x64.exe` | ~245 MB | The program alone. Rename it to `opencode.exe` and put it on your `PATH`.                                                                                         |
-| `opencode-private-<version>-windows-x64.zip` | ~105 MB | The program, the config templates, this guide and `install.ps1`.                                                                                                  |
-| `rockycoder-<version>.vsix`                  | ~150 KB | The RockyCoder VS Code extension: a chat panel that uses the installed program. See `sdks/vscode/README.md`.                                                      |
+| File                                   | Size    | What it is                                                                                                                                                                                                 |
+| -------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rockycode-<version>-windows-x64.msi`  | ~115 MB | Windows installer. Per user, no administrator rights, adds `rockycode` to `PATH`, replaces older versions (including ones named OpenCode), and appears in Installed apps for removal. Not built for ARM64. |
+| `rockycode-<version>-windows-x64.exe`  | ~245 MB | The program alone. Rename it to `rockycode.exe` and put it on your `PATH`.                                                                                                                                 |
+| `rockycode-<version>-windows-x64.zip`  | ~105 MB | The program, the config templates, this guide and `install.ps1`.                                                                                                                                           |
+| `rockycode_<version>_amd64.deb`        | ~80 MB  | Ubuntu and Debian package (x64). Installs `/usr/bin/rockycode` and the templates in `/usr/share/rockycode/config-templates`.                                                                               |
+| `rockycode-<version>-linux-x64.tar.gz` | ~80 MB  | The Linux program alone, for other distributions.                                                                                                                                                          |
+| `rockycode-<version>.vsix`             | ~150 KB | The RockyCode VS Code extension: a chat panel that uses the installed program. See `sdks/vscode/README.md`.                                                                                                |
 
-The MSI installs to `%LOCALAPPDATA%\Programs\opencode` and puts the config templates in its `config-templates`
+In the `.deb` name the version's first `-` becomes `+` (`2.4.6+private.7`), as Debian versions require.
+
+The MSI installs to `%LOCALAPPDATA%\Programs\rockycode` and puts the config templates in its `config-templates`
 folder. Neither the MSI nor the `.exe` is code-signed, so Windows SmartScreen asks for confirmation (**More info** >
 **Run anyway**) unless you sign them with your company's certificate.
 
@@ -161,23 +169,34 @@ folder. Neither the MSI nor the `.exe` is code-signed, so Windows SmartScreen as
 
    Or run **private-release** from the Actions tab with a version, once the workflow is on the default branch.
 
-3. When it finishes (about 15 minutes), the zips are under **Releases**.
+3. When it finishes (about 15 minutes), the files are under **Releases**.
 
-On a Windows machine, unzip `opencode-private-<version>-windows-x64.zip` and run:
+On a Windows machine without the MSI, unzip `rockycode-<version>-windows-x64.zip` and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-It copies the executables to `%LOCALAPPDATA%\Programs\opencode` and adds that folder to your `PATH`. Then run
-`opencode setup` in a new terminal.
+It copies the executables to `%LOCALAPPDATA%\Programs\rockycode` and adds that folder to your `PATH`. Then run
+`rockycode setup` in a new terminal.
 
-## VS Code: RockyCoder
+On Ubuntu or Debian:
 
-`rockycoder-<version>.vsix` from the release is a chat panel for VS Code, in the style of the Claude Code extension:
+```bash
+sudo apt install ./rockycode_<version>_amd64.deb
+rockycode setup
+```
+
+To lock it down for everyone on the machine, copy the policy into place:
+`sudo install -Dm644 /usr/share/rockycode/config-templates/managed-opencode.json /etc/opencode/opencode.json`.
+Remove the program with `sudo apt remove rockycode`; your settings and chats stay in your home folder.
+
+## VS Code: RockyCode
+
+`rockycode-<version>.vsix` from the release is a chat panel for VS Code, in the style of the Claude Code extension:
 streaming answers, `@` file mentions and `/` commands, ask / auto-edit / plan modes, edit and command approvals with
 diffs, rewind and fork, a context meter, chats in editor tabs, and agents generated from a task description into
-`.opencode/agents/`. It starts the installed `opencode` service and connects to it, so it uses
+`.opencode/agents/`. It starts the installed `rockycode` service and connects to it, so it uses
 the same endpoints, keys and network guard. Install it with Extensions view > `...` > **Install from VSIX...**; details
 in [`sdks/vscode/README.md`](../../sdks/vscode/README.md).
 
@@ -190,7 +209,7 @@ bun install
 # Single binary for this machine. OPENCODE_CHANNEL=private keeps experimental features off.
 OPENCODE_CHANNEL=private OPENCODE_VERSION=2.4.6-private.1 \
   bun run --cwd packages/cli build --single --skip-web-ui
-./packages/cli/dist/cli-*/bin/opencode --version
+./packages/cli/dist/cli-*/bin/rockycode --version
 ```
 
 Drop `--single` to build every platform. Drop `--skip-web-ui` to bundle the web UI as well. Distribute the binary through your

@@ -1,26 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Per-user MSI for the private OpenCode build, built with wixl (msitools) in private-release.yml:
+  Per-user MSI for RockyCode (the private OpenCode build), built with wixl (msitools) in private-release.yml:
 
-    wixl -a x64 -D Version=2.4.6.1 -D SourceDir=<folder with opencode.exe and the templates> -o opencode.msi opencode.wxs
+    wixl -a x64 -D Version=2.4.6.1 -D SourceDir=<folder with rockycode.exe and the templates> -o rockycode.msi rockycode.wxs
 
-  Installs to %LOCALAPPDATA%\Programs\opencode without administrator rights. wixl has no <Environment> element, so
+  Installs to %LOCALAPPDATA%\Programs\rockycode without administrator rights. wixl has no <Environment> element, so
   windows/msi-path.sh adds the user PATH entry to the built MSI. Installing a newer version replaces the older one.
-  The UpgradeCode must never change.
+  The UpgradeCode must never change: it is what lets this MSI replace an older install, including one from when
+  the program was still called OpenCode (it removes that one and its PATH entry).
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="OpenCode (private build)" Language="1033" Version="$(var.Version)"
-    Manufacturer="OpenCode private build" UpgradeCode="dcaf3c3e-ddc6-493e-bceb-f0bbef48ae14">
+  <Product Id="*" Name="RockyCode" Language="1033" Version="$(var.Version)"
+    Manufacturer="RockyCode" UpgradeCode="dcaf3c3e-ddc6-493e-bceb-f0bbef48ae14">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
-      Description="OpenCode with no telemetry, no self-update and private-network-only connections" />
+      Description="RockyCode: coding agent with no telemetry, no self-update and private-network-only connections" />
     <MajorUpgrade AllowSameVersionUpgrades="yes"
-      DowngradeErrorMessage="A newer version of OpenCode is already installed." />
-    <Media Id="1" Cabinet="opencode.cab" EmbedCab="yes" />
+      DowngradeErrorMessage="A newer version of RockyCode is already installed." />
+    <Media Id="1" Cabinet="rockycode.cab" EmbedCab="yes" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">
         <Directory Id="ProgramsDir" Name="Programs">
-          <Directory Id="INSTALLDIR" Name="opencode">
+          <Directory Id="INSTALLDIR" Name="rockycode">
             <Directory Id="TemplatesDir" Name="config-templates" />
           </Directory>
         </Directory>
@@ -30,16 +31,16 @@
     <DirectoryRef Id="INSTALLDIR">
       <Component Id="Executable" Guid="*">
         <!-- A per-user component is tracked by a registry value under HKCU. -->
-        <RegistryValue Root="HKCU" Key="Software\OpenCode Private" Name="Executable" Type="integer" Value="1"
+        <RegistryValue Root="HKCU" Key="Software\RockyCode" Name="Executable" Type="integer" Value="1"
           KeyPath="yes" />
-        <File Id="OpencodeExe" Name="opencode.exe" Source="$(var.SourceDir)/opencode.exe" />
+        <File Id="RockycodeExe" Name="rockycode.exe" Source="$(var.SourceDir)/rockycode.exe" />
         <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
       </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="TemplatesDir">
       <Component Id="Templates" Guid="*">
-        <RegistryValue Root="HKCU" Key="Software\OpenCode Private" Name="Templates" Type="integer" Value="1"
+        <RegistryValue Root="HKCU" Key="Software\RockyCode" Name="Templates" Type="integer" Value="1"
           KeyPath="yes" />
         <File Id="ConfigTemplate" Name="opencode.jsonc" Source="$(var.SourceDir)/opencode.jsonc" />
         <File Id="ManagedTemplate" Name="managed-opencode.json" Source="$(var.SourceDir)/managed-opencode.json" />
@@ -48,7 +49,7 @@
       </Component>
     </DirectoryRef>
 
-    <Feature Id="Main" Title="OpenCode" Level="1">
+    <Feature Id="Main" Title="RockyCode" Level="1">
       <ComponentRef Id="Executable" />
       <ComponentRef Id="Templates" />
     </Feature>

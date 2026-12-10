@@ -28,14 +28,30 @@ export async function connect(configured: string): Promise<Connection> {
   return { client, url, executable }
 }
 
-/** The configured program, else the one the Windows installer puts in %LOCALAPPDATA%, else `opencode` on PATH. */
+/**
+ * The configured program, else RockyCode where its installers put it (the MSI in %LOCALAPPDATA%, the .deb on PATH), else
+ * an older install still named `opencode`.
+ */
 export function resolveExecutable(configured: string) {
   if (configured.trim()) return configured.trim()
-  if (process.platform === "win32" && process.env.LOCALAPPDATA) {
-    const installed = path.join(process.env.LOCALAPPDATA, "Programs", "opencode", "opencode.exe")
-    if (existsSync(installed)) return installed
-  }
-  return "opencode"
+  const programs = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Programs") : undefined
+  const candidates = [
+    ...(process.platform === "win32" && programs ? [path.join(programs, "rockycode", "rockycode.exe")] : []),
+    onPath("rockycode"),
+    ...(process.platform === "win32" && programs ? [path.join(programs, "opencode", "opencode.exe")] : []),
+    onPath("opencode"),
+  ]
+  return candidates.find((item): item is string => item !== undefined && existsSync(item)) ?? "rockycode"
+}
+
+/** A program's full path when it is on PATH. */
+function onPath(name: string) {
+  const extensions = process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD").split(";") : [""]
+  return (process.env.PATH ?? "")
+    .split(path.delimiter)
+    .filter(Boolean)
+    .flatMap((directory) => extensions.map((extension) => path.join(directory, name + extension.toLowerCase())))
+    .find((file) => existsSync(file))
 }
 
 function run(executable: string, args: readonly string[], timeout = 20_000) {
@@ -50,7 +66,7 @@ function run(executable: string, args: readonly string[], timeout = 20_000) {
         reject(
           new Error(
             missing
-              ? `Could not find the OpenCode program (${executable}). Install it, or set "rockycoder.executable" in Settings.`
+              ? `Could not find the OpenCode program (${executable}). Install it, or set "rockycode.executable" in Settings.`
               : `${executable} ${args.join(" ")} failed: ${(stderr || error.message).trim()}`,
           ),
         )

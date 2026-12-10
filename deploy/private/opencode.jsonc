@@ -1,12 +1,12 @@
 // Company model endpoints for OpenCode.
 //
-// The easy way: run `opencode setup` and add your endpoints from the menu. It writes this file for you, stores the
+// The easy way: run `rockycode setup` and add your endpoints from the menu. It writes this file for you, stores the
 // API keys in OpenCode's credential store, and checks each endpoint.
 //
 // By hand: copy this file to ~/.config/opencode/opencode.jsonc (macOS and Linux) or
 // %USERPROFILE%\.config\opencode\opencode.jsonc (Windows) and change the base URLs. Models are listed automatically
 // from each endpoint's GET <baseURL>/models, so you don't type model names. Keys come from the environment variables
-// in "env", or from `opencode setup` / `/connect`.
+// in "env", or from `rockycode setup` / `/connect`.
 //
 // No "$schema" line on purpose: editors download the schema from opencode.ai when one is set.
 {
@@ -42,7 +42,7 @@
     },
   },
 
-  // The model new sessions use, as <provider>/<model as the server names it>. `opencode setup` sets it for you.
+  // The model new sessions use, as <provider>/<model as the server names it>. `rockycode setup` sets it for you.
   // "model": "company-llm/Qwen3.5-122B-A10B",
 
   // Belt and braces: these are already off in this build.

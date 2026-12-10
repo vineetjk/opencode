@@ -1,9 +1,9 @@
 {
-  "name": "rockycoder",
-  "displayName": "RockyCoder",
-  "description": "AI coding agent for VS Code that runs on your company's own models. Built on a private OpenCode build: no telemetry, private-network only.",
+  "name": "rockycode",
+  "displayName": "RockyCode",
+  "description": "AI coding agent for VS Code that runs on your company's own models. No telemetry; connects only to your private network.",
   "version": "2.4.6",
-  "publisher": "rockycoder",
+  "publisher": "rockycode",
   "private": true,
   "license": "MIT",
   "icon": "images/icon.png",
@@ -21,24 +21,24 @@
   ],
   "activationEvents": [
     "onStartupFinished",
-    "onWebviewPanel:rockycoder.tab"
+    "onWebviewPanel:rockycode.tab"
   ],
   "main": "./dist/extension.js",
   "contributes": {
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "rockycoder",
-          "title": "RockyCoder",
+          "id": "rockycode",
+          "title": "RockyCode",
           "icon": "images/rocky.svg"
         }
       ]
     },
     "views": {
-      "rockycoder": [
+      "rockycode": [
         {
           "type": "webview",
-          "id": "rockycoder.chat",
+          "id": "rockycode.chat",
           "name": "Chat",
           "icon": "images/rocky.svg"
         }
@@ -46,176 +46,176 @@
     },
     "commands": [
       {
-        "command": "rockycoder.focus",
+        "command": "rockycode.focus",
         "title": "Open Chat",
-        "category": "RockyCoder",
+        "category": "RockyCode",
         "icon": "$(comment-discussion)"
       },
       {
-        "command": "rockycoder.newChat",
+        "command": "rockycode.newChat",
         "title": "New Chat",
-        "category": "RockyCoder",
+        "category": "RockyCode",
         "icon": "$(add)"
       },
       {
-        "command": "rockycoder.history",
+        "command": "rockycode.history",
         "title": "Chat History",
-        "category": "RockyCoder",
+        "category": "RockyCode",
         "icon": "$(history)"
       },
       {
-        "command": "rockycoder.addSelection",
+        "command": "rockycode.addSelection",
         "title": "Add Selection to Chat",
-        "category": "RockyCoder"
+        "category": "RockyCode"
       },
       {
-        "command": "rockycoder.addFile",
+        "command": "rockycode.addFile",
         "title": "Add File to Chat",
-        "category": "RockyCoder"
+        "category": "RockyCode"
       },
       {
-        "command": "rockycoder.createAgent",
+        "command": "rockycode.createAgent",
         "title": "Create Agent from a Description",
-        "category": "RockyCoder",
+        "category": "RockyCode",
         "icon": "$(person-add)"
       },
       {
-        "command": "rockycoder.showChanges",
+        "command": "rockycode.showChanges",
         "title": "Show Changed Files",
-        "category": "RockyCoder",
+        "category": "RockyCode",
         "icon": "$(diff)"
       },
       {
-        "command": "rockycoder.setup",
+        "command": "rockycode.setup",
         "title": "Set Up Model Endpoints",
-        "category": "RockyCoder",
+        "category": "RockyCode",
         "icon": "$(server)"
       },
       {
-        "command": "rockycoder.openTerminal",
+        "command": "rockycode.openTerminal",
         "title": "Open in Terminal",
-        "category": "RockyCoder",
+        "category": "RockyCode",
         "icon": "$(terminal)"
       },
       {
-        "command": "rockycoder.reconnect",
+        "command": "rockycode.reconnect",
         "title": "Reconnect to the Background Service",
-        "category": "RockyCoder"
+        "category": "RockyCode"
       },
       {
-        "command": "rockycoder.openInTab",
+        "command": "rockycode.openInTab",
         "title": "Open in New Tab",
-        "category": "RockyCoder",
+        "category": "RockyCode",
         "icon": "$(link-external)"
       },
       {
-        "command": "rockycoder.cycleMode",
+        "command": "rockycode.cycleMode",
         "title": "Switch Mode (Ask / Auto-edit / Plan)",
-        "category": "RockyCoder"
+        "category": "RockyCode"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "rockycoder.openInTab",
-          "when": "view == rockycoder.chat",
+          "command": "rockycode.openInTab",
+          "when": "view == rockycode.chat",
           "group": "navigation@0"
         },
         {
-          "command": "rockycoder.newChat",
-          "when": "view == rockycoder.chat",
+          "command": "rockycode.newChat",
+          "when": "view == rockycode.chat",
           "group": "navigation@1"
         },
         {
-          "command": "rockycoder.history",
-          "when": "view == rockycoder.chat",
+          "command": "rockycode.history",
+          "when": "view == rockycode.chat",
           "group": "navigation@2"
         },
         {
-          "command": "rockycoder.showChanges",
-          "when": "view == rockycoder.chat",
+          "command": "rockycode.showChanges",
+          "when": "view == rockycode.chat",
           "group": "navigation@3"
         },
         {
-          "command": "rockycoder.createAgent",
-          "when": "view == rockycoder.chat",
+          "command": "rockycode.createAgent",
+          "when": "view == rockycode.chat",
           "group": "navigation@4"
         },
         {
-          "command": "rockycoder.setup",
-          "when": "view == rockycoder.chat",
+          "command": "rockycode.setup",
+          "when": "view == rockycode.chat",
           "group": "more@1"
         },
         {
-          "command": "rockycoder.openTerminal",
-          "when": "view == rockycoder.chat",
+          "command": "rockycode.openTerminal",
+          "when": "view == rockycode.chat",
           "group": "more@2"
         },
         {
-          "command": "rockycoder.reconnect",
-          "when": "view == rockycoder.chat",
+          "command": "rockycode.reconnect",
+          "when": "view == rockycode.chat",
           "group": "more@3"
         }
       ],
       "editor/context": [
         {
-          "command": "rockycoder.addSelection",
+          "command": "rockycode.addSelection",
           "when": "editorHasSelection",
-          "group": "rockycoder@1"
+          "group": "rockycode@1"
         },
         {
-          "command": "rockycoder.addFile",
+          "command": "rockycode.addFile",
           "when": "!editorHasSelection",
-          "group": "rockycoder@1"
+          "group": "rockycode@1"
         }
       ],
       "explorer/context": [
         {
-          "command": "rockycoder.addFile",
+          "command": "rockycode.addFile",
           "when": "!explorerResourceIsFolder",
-          "group": "rockycoder@1"
+          "group": "rockycode@1"
         }
       ],
       "editor/title": [
         {
-          "command": "rockycoder.openInTab",
+          "command": "rockycode.openInTab",
           "group": "navigation",
-          "when": "activeWebviewPanelId != rockycoder.tab"
+          "when": "activeWebviewPanelId != rockycode.tab"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "rockycoder.focus",
+        "command": "rockycode.focus",
         "key": "ctrl+escape",
         "mac": "cmd+escape"
       },
       {
-        "command": "rockycoder.newChat",
+        "command": "rockycode.newChat",
         "key": "ctrl+shift+escape",
         "mac": "cmd+shift+escape"
       },
       {
-        "command": "rockycoder.addSelection",
+        "command": "rockycode.addSelection",
         "key": "ctrl+alt+k",
         "mac": "cmd+alt+k",
         "when": "editorTextFocus"
       },
       {
-        "command": "rockycoder.openInTab",
+        "command": "rockycode.openInTab",
         "key": "ctrl+shift+alt+escape",
         "mac": "cmd+shift+alt+escape"
       }
     ],
     "configuration": {
-      "title": "RockyCoder",
+      "title": "RockyCode",
       "properties": {
-        "rockycoder.executable": {
+        "rockycode.executable": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Path to the OpenCode program (`opencode.exe` on Windows). Leave empty to use `opencode` from your PATH, which the RockyCoder installer sets up."
+          "markdownDescription": "Path to the RockyCode program (`rockycode.exe` on Windows). Leave empty to find it where the installers put it, or on your PATH."
         },
-        "rockycoder.initialMode": {
+        "rockycode.initialMode": {
           "type": "string",
           "enum": [
             "ask",
@@ -230,16 +230,16 @@
           ],
           "markdownDescription": "The mode new chats start in. Switch with `Shift+Tab` in the chat."
         },
-        "rockycoder.openDiffOnPermission": {
+        "rockycode.openDiffOnPermission": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "When an edit waits for approval, open its proposed change in VS Code's diff editor."
         },
-        "rockycoder.autoApproveEdits": {
+        "rockycode.autoApproveEdits": {
           "type": "boolean",
           "default": false,
-          "markdownDeprecationMessage": "Use `rockycoder.initialMode` set to `auto` instead.",
-          "markdownDescription": "Deprecated: use `rockycoder.initialMode`."
+          "markdownDeprecationMessage": "Use `rockycode.initialMode` set to `auto` instead.",
+          "markdownDescription": "Deprecated: use `rockycode.initialMode`."
         }
       }
     }
@@ -249,7 +249,7 @@
     "watch": "node esbuild.js --watch",
     "typecheck": "tsc --noEmit",
     "test": "bun test test",
-    "package": "node esbuild.js --production && vsce package --no-dependencies --allow-missing-repository --readme-path README.vsix.md --out dist/rockycoder.vsix"
+    "package": "node esbuild.js --production && vsce package --no-dependencies --allow-missing-repository --readme-path README.vsix.md --out dist/rockycode.vsix"
   },
   "dependencies": {
     "@vscode/codicons": "0.0.46-24",

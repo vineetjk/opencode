@@ -1,12 +1,12 @@
-# Installs this private OpenCode build for the current Windows user.
+# Installs RockyCode (the private OpenCode build) for the current Windows user.
 #
 # Run from the unzipped release folder:
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1
 #
-# Copies the .exe files to %LOCALAPPDATA%\Programs\opencode and adds that folder to your PATH. Nothing is downloaded.
-# Afterwards, run `opencode setup` to add your model endpoints.
+# Copies the .exe files to %LOCALAPPDATA%\Programs\rockycode and adds that folder to your PATH. Nothing is downloaded.
+# Afterwards, run `rockycode setup` to add your model endpoints.
 param(
-  [string]$Destination = (Join-Path $env:LOCALAPPDATA "Programs\opencode")
+  [string]$Destination = (Join-Path $env:LOCALAPPDATA "Programs\rockycode")
 )
 
 $ErrorActionPreference = "Stop"
@@ -31,4 +31,4 @@ if (-not (($userPath -split ";") -contains $Destination)) {
 Write-Host ""
 Write-Host "Installed to $Destination."
 Write-Host "Next, open a NEW terminal and run:"
-Write-Host "  opencode setup"
+Write-Host "  rockycode setup"

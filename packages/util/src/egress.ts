@@ -36,7 +36,7 @@ export class BlockedError extends Error {
     readonly via: string,
   ) {
     super(
-      `Blocked outbound ${via} connection to ${host}: this build only reaches private networks. To allow it, run opencode setup, or add the host to ${userFile()}.`,
+      `Blocked outbound ${via} connection to ${host}: this build only reaches private networks. To allow it, run rockycode setup, or add the host to ${userFile()}.`,
     )
     this.name = "EgressBlockedError"
   }

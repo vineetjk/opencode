@@ -26,9 +26,9 @@ const send = (request: Request) => vscode.postMessage(request)
 marked.setOptions({ gfm: true, breaks: false })
 
 const modes: Record<Mode, { label: string; icon: string; hint: string }> = {
-  ask: { label: "Ask before edits", icon: "shield", hint: "RockyCoder asks before each edit" },
-  auto: { label: "Edit automatically", icon: "run-all", hint: "RockyCoder edits files without asking" },
-  plan: { label: "Plan mode", icon: "checklist", hint: "RockyCoder explores and plans without editing" },
+  ask: { label: "Ask before edits", icon: "shield", hint: "RockyCode asks before each edit" },
+  auto: { label: "Edit automatically", icon: "run-all", hint: "RockyCode edits files without asking" },
+  plan: { label: "Plan mode", icon: "checklist", hint: "RockyCode explores and plans without editing" },
 }
 
 /** A Codicon, VS Code's own icon font, bundled with the extension. Buttons carry the label for screen readers. */
@@ -57,7 +57,7 @@ app.innerHTML = `
     <div id="menu" class="menu" hidden></div>
     <div class="composer" id="composer">
       <div id="chips" class="chips"></div>
-      <textarea id="input" rows="1" placeholder="Ask RockyCoder anything. @ to mention files, / for commands"></textarea>
+      <textarea id="input" rows="1" placeholder="Ask RockyCode anything. @ to mention files, / for commands"></textarea>
       <div class="toolbar">
         <button id="mode" class="mode" data-action="mode" title="Switch mode (Shift+Tab)"></button>
         <select id="agent" class="pick" title="Agent" aria-label="Agent"></select>
@@ -449,11 +449,11 @@ function draw(current: State) {
 function drawBanner(current: State) {
   const banner = document.getElementById("banner")!
   if (current.connection.status === "connecting") {
-    banner.innerHTML = `<div class="banner">${icon("loading", "codicon-modifier-spin")} Starting RockyCoder…</div>`
+    banner.innerHTML = `<div class="banner">${icon("loading", "codicon-modifier-spin")} Starting RockyCode…</div>`
     return
   }
   if (current.connection.status === "error") {
-    banner.innerHTML = `<div class="banner error"><div><b>Can't reach the RockyCoder service.</b></div><pre>${escape(current.connection.message ?? "")}</pre>
+    banner.innerHTML = `<div class="banner error"><div><b>Can't reach the RockyCode service.</b></div><pre>${escape(current.connection.message ?? "")}</pre>
       <div class="buttons"><button class="primary" data-action="reconnect">Retry</button><button data-action="setup">Set up endpoints</button></div></div>`
     return
   }
@@ -526,7 +526,7 @@ function history(current: State) {
 function conversation(current: State) {
   if (current.messages.length === 0)
     return `<div class="welcome"><div class="logo">${logo}</div><h2>What can I help you build?</h2>
-      <p class="muted">RockyCoder runs on your company's own models. It reads your project, edits files and runs commands, and asks first where your rules say so.</p>
+      <p class="muted">RockyCode runs on your company's own models. It reads your project, edits files and runs commands, and asks first where your rules say so.</p>
       <div class="suggestions">
         ${suggestion("Explain how this project is structured")}
         ${suggestion("Find and fix the bug in the selected code")}
@@ -674,13 +674,13 @@ function permission(item: Permission) {
   const always = item.canSave
     ? `<button class="choice" data-action="permission" data-id="${item.id}" data-decision="always"><kbd>2</kbd> Yes, and don't ask again for this</button>`
     : ""
-  return `<div class="card permission"><div class="card-title">Allow RockyCoder to ${escape(verb)}?</div>
+  return `<div class="card permission"><div class="card-title">Allow RockyCode to ${escape(verb)}?</div>
     <div class="card-text"><code>${escape(what)}</code></div>
     ${item.files.map((file, index) => patchView(file, `perm:${item.id}:${index}`, true)).join("")}
     <div class="choices">
       <button class="choice primary" data-action="permission" data-id="${item.id}" data-decision="once"><kbd>1</kbd> Yes</button>
       ${always}
-      <button class="choice" data-action="permission" data-id="${item.id}" data-decision="reject"><kbd>${item.canSave ? 3 : 2}</kbd> No, tell RockyCoder what to do differently</button>
+      <button class="choice" data-action="permission" data-id="${item.id}" data-decision="reject"><kbd>${item.canSave ? 3 : 2}</kbd> No, tell RockyCode what to do differently</button>
     </div></div>`
 }
 

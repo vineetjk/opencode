@@ -1,7 +1,7 @@
 #!/bin/sh
-# Adds the user PATH entry to an MSI built from opencode.wxs, which wixl cannot express.
+# Adds the user PATH entry to an MSI built from rockycode.wxs, which wixl cannot express.
 #
-# Usage: sh msi-path.sh opencode.msi
+# Usage: sh msi-path.sh rockycode.msi
 #
 # The Environment row is what WiX writes for <Environment Name="PATH" Value="[INSTALLDIR]" Part="last" Action="set"
 # Permanent="no" System="no"/>: "=-" sets the variable at install and removes the added part at uninstall, and "[~];"

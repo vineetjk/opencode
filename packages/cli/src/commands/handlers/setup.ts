@@ -31,8 +31,8 @@ export default Runtime.handler(
 )
 
 const run = Effect.fn("cli.setup.run")(function* () {
-  yield* requireInteractive("opencode setup needs an interactive terminal")
-  intro("OpenCode setup")
+  yield* requireInteractive("rockycode setup needs an interactive terminal")
+  intro("RockyCode setup")
   const global = yield* Global.Service
   const file = yield* Effect.promise(() => resolveConfigPath(global.config))
   const client = yield* createClient()
@@ -147,7 +147,7 @@ const ask = Effect.fn("cli.setup.ask")(function* (endpoints: readonly Endpoint[]
     if (!check.error) {
       log.success(`Connected. The server lists ${check.models.length} model(s).`)
       if (check.header)
-        log.info(`The server takes the key in the ${check.header} header, so OpenCode will send it there.`)
+        log.info(`The server takes the key in the ${check.header} header, so RockyCode will send it there.`)
       return { ...details, header: check.header }
     }
     log.error(check.error)
@@ -239,7 +239,7 @@ const allowHost = Effect.fn("cli.setup.allow")(function* (host: string) {
   if (Egress.allowed(host, allowed)) return
   const yes = yield* prompt<boolean>(() =>
     confirm({
-      message: `${host} is not a private network address, so OpenCode blocks it. Allow OpenCode to connect to it?`,
+      message: `${host} is not a private network address, so RockyCode blocks it. Allow RockyCode to connect to it?`,
       initialValue: true,
     }),
   )
