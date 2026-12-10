@@ -13,13 +13,16 @@ const states: State[] = []
 const diffs: { file: string; patch: string }[] = []
 const host: Host = {
   render: (state) => void states.push(state),
+  post: () => undefined,
   openFile: () => {},
   openDiff: (file, patch) => void diffs.push({ file, patch }),
   pickFiles: async () => [],
   createAgent: () => {},
   setup: () => {},
   reconnect: () => {},
-  autoApproveEdits: () => false,
+  defaultMode: () => "ask",
+  savePaste: async (name) => `/tmp/rc/project/${name}`,
+  openInTab: () => undefined,
   error: (message) => console.error("host error:", message),
 }
 const controller = new Controller(client, directory!, host)

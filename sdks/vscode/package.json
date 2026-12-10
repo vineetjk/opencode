@@ -20,7 +20,8 @@
     "Programming Languages"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:rockycoder.tab"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -100,10 +101,26 @@
         "command": "rockycoder.reconnect",
         "title": "Reconnect to the Background Service",
         "category": "RockyCoder"
+      },
+      {
+        "command": "rockycoder.openInTab",
+        "title": "Open in New Tab",
+        "category": "RockyCoder",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "rockycoder.cycleMode",
+        "title": "Switch Mode (Ask / Auto-edit / Plan)",
+        "category": "RockyCoder"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "rockycoder.openInTab",
+          "when": "view == rockycoder.chat",
+          "group": "navigation@0"
+        },
         {
           "command": "rockycoder.newChat",
           "when": "view == rockycoder.chat",
@@ -161,8 +178,9 @@
       ],
       "editor/title": [
         {
-          "command": "rockycoder.focus",
-          "group": "navigation"
+          "command": "rockycoder.openInTab",
+          "group": "navigation",
+          "when": "activeWebviewPanelId != rockycoder.tab"
         }
       ]
     },
@@ -182,6 +200,11 @@
         "key": "ctrl+alt+k",
         "mac": "cmd+alt+k",
         "when": "editorTextFocus"
+      },
+      {
+        "command": "rockycoder.openInTab",
+        "key": "ctrl+shift+alt+escape",
+        "mac": "cmd+shift+alt+escape"
       }
     ],
     "configuration": {
@@ -192,10 +215,31 @@
           "default": "",
           "markdownDescription": "Path to the OpenCode program (`opencode.exe` on Windows). Leave empty to use `opencode` from your PATH, which the RockyCoder installer sets up."
         },
+        "rockycoder.initialMode": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "auto",
+            "plan"
+          ],
+          "default": "ask",
+          "enumDescriptions": [
+            "Ask before each edit",
+            "Edit files without asking (commands still follow your rules)",
+            "Plan mode: explore and plan, no edits"
+          ],
+          "markdownDescription": "The mode new chats start in. Switch with `Shift+Tab` in the chat."
+        },
+        "rockycoder.openDiffOnPermission": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When an edit waits for approval, open its proposed change in VS Code's diff editor."
+        },
         "rockycoder.autoApproveEdits": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Let the agent edit files without asking each time. Shell commands still ask."
+          "markdownDeprecationMessage": "Use `rockycoder.initialMode` set to `auto` instead.",
+          "markdownDescription": "Deprecated: use `rockycoder.initialMode`."
         }
       }
     }
@@ -205,9 +249,10 @@
     "watch": "node esbuild.js --watch",
     "typecheck": "tsc --noEmit",
     "test": "bun test test",
-    "package": "node esbuild.js --production && vsce package --no-dependencies --out dist/rockycoder.vsix"
+    "package": "node esbuild.js --production && vsce package --no-dependencies --allow-missing-repository --readme-path README.vsix.md --out dist/rockycoder.vsix"
   },
   "dependencies": {
+    "@vscode/codicons": "0.0.46-24",
     "diff": "8.0.4",
     "dompurify": "3.4.17",
     "marked": "18.0.11"

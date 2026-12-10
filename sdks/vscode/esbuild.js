@@ -57,6 +57,9 @@ async function main() {
   const css = await esbuild.context({
     entryPoints: { webview: "webview/style.css" },
     bundle: true,
+    // The Codicon font ships inside the extension, next to the stylesheet.
+    loader: { ".ttf": "file" },
+    assetNames: "[name]",
     minify: production,
     outdir: "dist",
     logLevel: "silent",

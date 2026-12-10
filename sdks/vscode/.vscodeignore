@@ -17,3 +17,5 @@ vsc-extension-quickstart.md
 webview/**
 test/**
 script/**
+images/screenshots/**
+README.md

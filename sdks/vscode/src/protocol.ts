@@ -89,6 +89,27 @@ export type Attachment = {
   readonly language?: string
 }
 
+/** How edits are approved: ask each time, allow them, or plan without editing (the plan agent). */
+export type Mode = "ask" | "auto" | "plan"
+
+/** Something `/` can run: a built-in action, a project command, or a skill. */
+export type Command = {
+  readonly name: string
+  readonly description?: string
+  readonly kind: "builtin" | "command" | "skill"
+  /** For a skill: its ID, sent with the prompt. */
+  readonly id?: string
+}
+
+/** The editor the user was last in, sent along with the next prompt unless they turn it off. */
+export type EditorContext = {
+  readonly label: string
+  readonly path: string
+  readonly range?: { readonly start: number; readonly end: number }
+  readonly text?: string
+  readonly language?: string
+}
+
 export type Change = {
   readonly file: string
   readonly additions: number
@@ -113,12 +134,34 @@ export type State = {
   readonly attachments: readonly Attachment[]
   readonly changes: readonly Change[]
   readonly view: "chat" | "history"
+  readonly mode: Mode
+  readonly commands: readonly Command[]
+  readonly editor?: EditorContext
+  readonly includeEditor: boolean
+  /** Tokens in the model's context after the last step, and the model's limit when known. */
+  readonly context?: { readonly used: number; readonly limit?: number }
+  /** Set while a rewind can still be undone: messages from this one on are hidden and their file changes undone. */
+  readonly rewound?: string
 }
 
 /** Webview to host. */
 export type Request =
   | { readonly type: "ready" }
-  | { readonly type: "send"; readonly text: string }
+  /** `mentions` are the files picked with `@`, as workspace-relative paths written as `@path` in the text. */
+  | { readonly type: "send"; readonly text: string; readonly mentions: readonly string[] }
+  | { readonly type: "command"; readonly name: string; readonly text: string }
+  | { readonly type: "mode"; readonly mode: Mode }
+  | { readonly type: "searchFiles"; readonly query: string; readonly token: number }
+  | { readonly type: "toggleEditor" }
+  | { readonly type: "rewind"; readonly messageID: string }
+  | { readonly type: "undoRewind" }
+  | { readonly type: "fork"; readonly messageID: string }
+  | { readonly type: "compact" }
+  /** A pasted or dropped file, read in the webview. */
+  | { readonly type: "paste"; readonly name: string; readonly mime: string; readonly data: string }
+  /** Files dropped from the Explorer or the OS, as URIs. */
+  | { readonly type: "dropUris"; readonly uris: readonly string[] }
+  | { readonly type: "openInTab" }
   | { readonly type: "stop" }
   | { readonly type: "newChat" }
   | { readonly type: "openSession"; readonly id: string }
@@ -145,4 +188,14 @@ export type Request =
   | { readonly type: "reconnect" }
 
 /** Host to webview. */
-export type Update = { readonly type: "state"; readonly state: State } | { readonly type: "focus" }
+export type Update =
+  | { readonly type: "state"; readonly state: State }
+  | { readonly type: "focus" }
+  /** Results for a `searchFiles` request with the same token. */
+  | {
+      readonly type: "files"
+      readonly token: number
+      readonly results: readonly { readonly path: string; readonly directory: boolean }[]
+    }
+  /** Puts text in the input box, e.g. the prompt a rewind took back. */
+  | { readonly type: "draft"; readonly text: string }

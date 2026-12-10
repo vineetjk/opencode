@@ -6,7 +6,7 @@ import { draft, render, slug } from "./core/agents"
 import { connect, resolveExecutable, type Connection } from "./core/connection"
 import { Controller, errorText, parseModel, type Host } from "./core/controller"
 import { original, proposed } from "./core/patch"
-import type { Attachment, Request, State, Update } from "./protocol"
+import type { Attachment, EditorContext, Mode, Request, State, Update } from "./protocol"
 
 const scheme = "rockycoder-original"
 
@@ -15,140 +15,201 @@ const contents = new Map<string, string>()
 
 export function activate(context: vscode.ExtensionContext) {
   const output = vscode.window.createOutputChannel("RockyCoder")
-  const panel = new ChatPanel(context, output)
+  const app = new App(context, output)
+  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100)
+  status.text = "$(sparkle) RockyCoder"
+  status.tooltip = "Open RockyCoder (Ctrl+Esc)"
+  status.command = "rockycoder.focus"
+  status.show()
   context.subscriptions.push(
     output,
-    panel,
-    vscode.window.registerWebviewViewProvider("rockycoder.chat", panel, {
+    status,
+    app,
+    vscode.window.registerWebviewViewProvider("rockycoder.chat", app, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
     vscode.workspace.registerTextDocumentContentProvider(scheme, {
       provideTextDocumentContent: (uri) => contents.get(uri.toString()) ?? "",
     }),
-    vscode.commands.registerCommand("rockycoder.focus", () => panel.reveal()),
-    vscode.commands.registerCommand("rockycoder.newChat", async () => {
-      await panel.reveal()
-      ;(await panel.controller())?.newChat()
+    vscode.window.registerWebviewPanelSerializer("rockycoder.tab", {
+      // A tab left open when VS Code closed comes back as a fresh chat.
+      deserializeWebviewPanel: async (panel) => app.adoptTab(panel),
     }),
-    vscode.commands.registerCommand("rockycoder.history", async () => {
-      await panel.reveal()
-      await panel.request({ type: "view", view: "history" })
-    }),
-    vscode.commands.registerCommand("rockycoder.addSelection", () => panel.addSelection()),
-    vscode.commands.registerCommand("rockycoder.addFile", (uri?: vscode.Uri, selected?: vscode.Uri[]) =>
-      panel.addFiles(uri, selected),
+    vscode.commands.registerCommand("rockycoder.focus", () => app.focus()),
+    vscode.commands.registerCommand("rockycoder.openInTab", () => app.openTab()),
+    vscode.commands.registerCommand("rockycoder.newChat", async () => (await app.active())?.controller?.newChat()),
+    vscode.commands.registerCommand("rockycoder.history", async () =>
+      (await app.active())?.request({ type: "view", view: "history" }),
     ),
-    vscode.commands.registerCommand("rockycoder.createAgent", () => panel.createAgent()),
-    vscode.commands.registerCommand("rockycoder.showChanges", () => panel.showChanges()),
-    vscode.commands.registerCommand("rockycoder.setup", () => panel.terminal(["setup"], "RockyCoder setup")),
-    vscode.commands.registerCommand("rockycoder.openTerminal", () => panel.terminal([], "RockyCoder")),
-    vscode.commands.registerCommand("rockycoder.reconnect", () => panel.reconnect()),
+    vscode.commands.registerCommand("rockycoder.addSelection", () => app.addSelection()),
+    vscode.commands.registerCommand("rockycoder.addFile", (uri?: vscode.Uri, selected?: vscode.Uri[]) =>
+      app.addFiles(uri, selected),
+    ),
+    vscode.commands.registerCommand("rockycoder.createAgent", () => app.createAgent()),
+    vscode.commands.registerCommand("rockycoder.showChanges", () => app.showChanges()),
+    vscode.commands.registerCommand("rockycoder.setup", () => app.terminal(["setup"], "RockyCoder setup")),
+    vscode.commands.registerCommand("rockycoder.openTerminal", () => app.terminal([], "RockyCoder")),
+    vscode.commands.registerCommand("rockycoder.reconnect", () => app.reconnect()),
+    vscode.commands.registerCommand("rockycoder.cycleMode", async () => {
+      const chat = await app.active()
+      const mode = chat?.controller?.snapshot.mode
+      if (chat && mode)
+        await chat.request({ type: "mode", mode: mode === "ask" ? "auto" : mode === "auto" ? "plan" : "ask" })
+    }),
   )
 }
 
 export function deactivate() {}
 
-/** The chat view in the side bar: connects on first show, then hands everything else to the controller. */
-class ChatPanel implements vscode.WebviewViewProvider, vscode.Disposable {
-  private view: vscode.WebviewView | undefined
+/**
+ * Owns the connection to the background service, shared by every chat, and the chats themselves: the one in the side
+ * bar and any opened in editor tabs.
+ */
+class App implements vscode.WebviewViewProvider, vscode.Disposable {
   private connection: Connection | undefined
-  private current: Controller | undefined
-  private connecting: Promise<Controller | undefined> | undefined
+  private connecting: Promise<Connection | undefined> | undefined
   private status: State["connection"] = { status: "connecting" }
+  private readonly chats = new Set<Chat>()
+  private sidebar: Chat | undefined
+  /** The chat the user last worked in: commands such as Add Selection go there. */
+  private last: Chat | undefined
+  private editor: EditorContext | undefined
+  private readonly listeners: vscode.Disposable[] = []
 
   constructor(
-    private readonly context: vscode.ExtensionContext,
+    readonly context: vscode.ExtensionContext,
     private readonly output: vscode.OutputChannel,
-  ) {}
+  ) {
+    const track = () => {
+      this.editor = editorContext()
+      for (const chat of this.chats) chat.controller?.setEditor(this.editor)
+    }
+    this.listeners.push(
+      // Focusing a chat in an editor tab clears the active editor; keep the last one until it is closed.
+      vscode.window.onDidChangeActiveTextEditor((editor) => editor && track()),
+      vscode.window.onDidChangeTextEditorSelection(
+        (event) => event.textEditor === vscode.window.activeTextEditor && track(),
+      ),
+      vscode.window.onDidChangeVisibleTextEditors((editors) => {
+        if (!this.editor || editors.some((editor) => editor.document.uri.fsPath === this.editor?.path)) return
+        this.editor = undefined
+        for (const chat of this.chats) chat.controller?.setEditor(undefined)
+      }),
+    )
+    this.editor = editorContext()
+  }
+
+  get currentEditor() {
+    return this.editor
+  }
+
+  get connectionStatus() {
+    return this.status
+  }
 
   resolveWebviewView(view: vscode.WebviewView) {
-    this.view = view
-    const root = vscode.Uri.joinPath(this.context.extensionUri, "dist")
-    view.webview.options = { enableScripts: true, localResourceRoots: [root] }
-    view.webview.html = page(view.webview, root)
-    view.webview.onDidReceiveMessage((message: Request) => void this.request(message))
+    const chat = new Chat(this, view.webview, (listener) =>
+      view.onDidChangeVisibility(() => view.visible && listener()),
+    )
+    this.sidebar = chat
+    this.last ??= chat
     view.onDidDispose(() => {
-      this.view = undefined
+      chat.dispose()
+      if (this.sidebar === chat) this.sidebar = undefined
     })
-    void this.controller()
   }
 
-  dispose() {
-    this.current?.dispose()
+  openTab() {
+    const panel = vscode.window.createWebviewPanel("rockycoder.tab", "RockyCoder", vscode.ViewColumn.Beside, {
+      enableScripts: true,
+      retainContextWhenHidden: true,
+      localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, "dist")],
+    })
+    this.adoptTab(panel)
+    panel.reveal()
   }
 
-  async reveal() {
+  adoptTab(panel: vscode.WebviewPanel) {
+    panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, "images", "logo.svg")
+    const chat = new Chat(
+      this,
+      panel.webview,
+      (listener) => panel.onDidChangeViewState(() => panel.active && listener()),
+      (title) => {
+        panel.title = title ? `RockyCoder: ${title.slice(0, 30)}` : "RockyCoder"
+      },
+    )
+    this.last = chat
+    panel.onDidDispose(() => chat.dispose())
+  }
+
+  register(chat: Chat) {
+    this.chats.add(chat)
+  }
+
+  unregister(chat: Chat) {
+    this.chats.delete(chat)
+    if (this.last === chat) this.last = this.sidebar
+  }
+
+  touch(chat: Chat) {
+    this.last = chat
+  }
+
+  async focus() {
+    if (this.last && this.last !== this.sidebar && this.chats.has(this.last)) return this.last.post({ type: "focus" })
     await vscode.commands.executeCommand("rockycoder.chat.focus")
-    this.post({ type: "focus" })
+    this.sidebar?.post({ type: "focus" })
   }
 
-  /** The connected controller, connecting first when needed. Undefined when the service can't be reached. */
-  controller() {
-    if (this.current) return Promise.resolve(this.current)
+  /** The chat commands go to, opening the side bar when there is none yet. */
+  async active() {
+    if (this.last && this.chats.has(this.last)) return this.last
+    await vscode.commands.executeCommand("rockycoder.chat.focus")
+    for (let attempt = 0; attempt < 20 && !this.sidebar; attempt++)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    return this.sidebar
+  }
+
+  /** The shared connection, connecting first when needed. Undefined when the service can't be reached. */
+  connect() {
+    if (this.connection) return Promise.resolve(this.connection)
     this.connecting ??= this.start().finally(() => {
       this.connecting = undefined
     })
     return this.connecting
   }
 
-  async request(message: Request) {
-    if (message.type === "reconnect") return this.reconnect()
-    if (message.type === "setup") return this.terminal(["setup"], "RockyCoder setup")
-    if (message.type === "createAgent") return this.createAgent()
-    if (message.type === "ready" && !this.current) return this.renderStatus()
-    const controller = await this.controller()
-    if (!controller) return
-    await controller.handle(message).catch((cause) => this.error(errorText(cause)))
+  async reconnect() {
+    this.connection = undefined
+    for (const chat of this.chats) chat.disconnect()
+    for (const chat of this.chats) void chat.ready()
   }
 
-  async reconnect() {
-    this.current?.dispose()
-    this.current = undefined
-    this.connection = undefined
-    await this.controller()
+  dispose() {
+    for (const chat of this.chats) chat.dispose()
+    for (const listener of this.listeners) listener.dispose()
   }
 
   async addSelection() {
     const editor = vscode.window.activeTextEditor
     if (!editor) return
-    const controller = await this.controller()
+    const controller = await (await this.active())?.ready()
     if (!controller) return
-    const selection = editor.selection
     const file = editor.document.uri.fsPath
-    const label = relative(file)
-    if (selection.isEmpty) controller.attach({ label, path: file })
-    else {
-      const start = selection.start.line + 1
-      // A selection ending at the start of a line doesn't include that line.
-      const end =
-        selection.end.character === 0 && selection.end.line > selection.start.line
-          ? selection.end.line
-          : selection.end.line + 1
-      const range = new vscode.Range(start - 1, 0, end - 1, editor.document.lineAt(end - 1).text.length)
-      controller.attach({
-        label: `${label}:${start}-${end}`,
-        path: file,
-        range: { start, end },
-        text: editor.document.getText(range),
-        language: editor.document.languageId,
-      })
-    }
-    await this.reveal()
+    if (editor.selection.isEmpty) controller.attach({ label: relative(file), path: file })
+    else controller.attach(selectionContext(editor))
+    await this.focus()
   }
 
   async addFiles(uri?: vscode.Uri, selected?: vscode.Uri[]) {
-    const uris = selected?.length
-      ? selected
-      : uri
-        ? [uri]
-        : vscode.window.activeTextEditor
-          ? [vscode.window.activeTextEditor.document.uri]
-          : []
+    const active = vscode.window.activeTextEditor?.document.uri
+    const uris = selected?.length ? selected : uri ? [uri] : active ? [active] : []
     if (uris.length === 0) return
-    const controller = await this.controller()
+    const controller = await (await this.active())?.ready()
     if (!controller) return
     for (const item of uris) controller.attach({ label: relative(item.fsPath), path: item.fsPath })
-    await this.reveal()
+    await this.focus()
   }
 
   async createAgent() {
@@ -164,10 +225,9 @@ class ChatPanel implements vscode.WebviewViewProvider, vscode.Disposable {
       ignoreFocusOut: true,
     })
     if (!task?.trim()) return
-    const controller = await this.controller()
-    if (!controller || !this.connection) return
-    const client = this.connection.client
-    const model = controller.snapshot.model ? parseModel(controller.snapshot.model) : undefined
+    const connection = await this.connect()
+    if (!connection) return
+    const selected = this.last?.controller?.snapshot.model
     try {
       const result = await vscode.window.withProgress(
         {
@@ -175,17 +235,16 @@ class ChatPanel implements vscode.WebviewViewProvider, vscode.Disposable {
           title: "RockyCoder is writing the agent…",
           cancellable: false,
         },
-        () => draft(client, task, model),
+        () => draft(connection.client, task, selected ? parseModel(selected) : undefined),
       )
       const directory = vscode.Uri.joinPath(folder.uri, ".opencode", "agents")
       await vscode.workspace.fs.createDirectory(directory)
       const file = await unusedFile(directory, result.name)
       await vscode.workspace.fs.writeFile(file, Buffer.from(render(result), "utf8"))
-      await client.location.reload().catch(() => undefined)
+      await connection.client.location.reload().catch(() => undefined)
       await vscode.window.showTextDocument(file, { preview: false })
-      const name = path.basename(file.fsPath, ".md")
       vscode.window.showInformationMessage(
-        `Agent "${name}" saved (${result.access} access). Pick it in the chat's agent list, or ask the main agent to use it. Edit the file to adjust it.`,
+        `Agent "${path.basename(file.fsPath, ".md")}" saved (${result.access} access). Pick it in the chat's agent list, or ask the main agent to use it. Edit the file to adjust it.`,
       )
     } catch (cause) {
       this.error(`Couldn't create the agent: ${errorText(cause)}`)
@@ -193,9 +252,8 @@ class ChatPanel implements vscode.WebviewViewProvider, vscode.Disposable {
   }
 
   async showChanges() {
-    const controller = await this.controller()
-    if (!controller) return
-    const changes = controller.snapshot.changes
+    const chat = await this.active()
+    const changes = chat?.controller?.snapshot.changes ?? []
     if (changes.length === 0)
       return void vscode.window.showInformationMessage("This chat hasn't changed any files yet.")
     const picked = await vscode.window.showQuickPick(
@@ -206,7 +264,7 @@ class ChatPanel implements vscode.WebviewViewProvider, vscode.Disposable {
       })),
       { title: "Files changed in this chat", placeHolder: "Pick a file to see its diff" },
     )
-    if (picked) await this.request({ type: "openDiff", file: picked.label })
+    if (picked) await chat?.request({ type: "openDiff", file: picked.label })
   }
 
   terminal(args: string[], name: string) {
@@ -220,59 +278,158 @@ class ChatPanel implements vscode.WebviewViewProvider, vscode.Disposable {
     })
     terminal.show()
     // After setup, endpoints and keys have changed: pick them up.
-    if (args[0] === "setup") {
-      const listener = vscode.window.onDidCloseTerminal((closed) => {
-        if (closed !== terminal) return
-        listener.dispose()
-        void this.reconnect()
-      })
-    }
+    if (args[0] !== "setup") return
+    const listener = vscode.window.onDidCloseTerminal((closed) => {
+      if (closed !== terminal) return
+      listener.dispose()
+      void this.reconnect()
+    })
+  }
+
+  async savePaste(name: string, data: string) {
+    const directory = vscode.Uri.joinPath(this.context.globalStorageUri, "pastes")
+    await vscode.workspace.fs.createDirectory(directory)
+    const file = vscode.Uri.joinPath(directory, `${randomBytes(4).toString("hex")}-${name.replace(/[^\w.-]+/g, "_")}`)
+    await vscode.workspace.fs.writeFile(file, Buffer.from(data, "base64"))
+    return file.fsPath
+  }
+
+  error(message: string) {
+    this.output.appendLine(message)
+    void vscode.window.showErrorMessage(`RockyCoder: ${message}`)
   }
 
   private async start() {
-    const directory = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd()
     this.status = { status: "connecting" }
-    this.renderStatus()
     try {
-      this.connection = await connect(setting("executable", ""))
-      this.output.appendLine(`Connected to ${this.connection.url} using ${this.connection.executable}`)
-      const controller = new Controller(this.connection.client, directory, this.host())
-      this.current = controller
-      await controller.start()
-      return controller
+      const connection = await connect(setting("executable", ""))
+      this.output.appendLine(`Connected to ${connection.url} using ${connection.executable}`)
+      this.connection = connection
+      this.status = { status: "ready" }
+      return connection
     } catch (cause) {
       const message = errorText(cause)
       this.output.appendLine(`Connection failed: ${message}`)
-      this.current?.dispose()
-      this.current = undefined
       this.status = { status: "error", message }
-      this.renderStatus()
       return undefined
     }
+  }
+}
+
+/** One chat: a webview in the side bar or an editor tab, and the controller behind it. */
+class Chat {
+  controller: Controller | undefined
+  private starting: Promise<Controller | undefined> | undefined
+  /** Permission prompts whose diff was already opened, so each opens once. */
+  private readonly shown = new Set<string>()
+  private title: string | undefined
+
+  constructor(
+    private readonly app: App,
+    private readonly webview: vscode.Webview,
+    onFocus: (listener: () => void) => void,
+    private readonly retitle?: (title: string | undefined) => void,
+  ) {
+    const root = vscode.Uri.joinPath(app.context.extensionUri, "dist")
+    webview.options = { enableScripts: true, localResourceRoots: [root] }
+    webview.html = page(webview, root)
+    webview.onDidReceiveMessage((message: Request) => {
+      app.touch(this)
+      void this.request(message)
+    })
+    onFocus(() => app.touch(this))
+    app.register(this)
+    void this.ready()
+  }
+
+  ready() {
+    if (this.controller) return Promise.resolve(this.controller)
+    this.starting ??= this.start().finally(() => {
+      this.starting = undefined
+    })
+    return this.starting
+  }
+
+  disconnect() {
+    this.controller?.dispose()
+    this.controller = undefined
+  }
+
+  dispose() {
+    this.disconnect()
+    this.app.unregister(this)
+  }
+
+  async request(message: Request) {
+    if (message.type === "reconnect") return this.app.reconnect()
+    if (message.type === "setup") return this.app.terminal(["setup"], "RockyCoder setup")
+    if (message.type === "createAgent") return this.app.createAgent()
+    if (message.type === "openInTab") return this.app.openTab()
+    if (message.type === "ready" && !this.controller) return this.renderStatus(this.app.connectionStatus)
+    const controller = await this.ready()
+    if (!controller) return
+    await controller.handle(message).catch((cause) => this.app.error(errorText(cause)))
+  }
+
+  post(update: Update) {
+    void this.webview.postMessage(update)
+  }
+
+  private async start() {
+    this.renderStatus({ status: "connecting" })
+    const connection = await this.app.connect()
+    if (!connection) return void this.renderStatus(this.app.connectionStatus)
+    const directory = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd()
+    const controller = new Controller(connection.client, directory, this.host())
+    this.controller = controller
+    controller.setEditor(this.app.currentEditor)
+    await controller.start().catch((cause) => this.app.error(errorText(cause)))
+    return controller
   }
 
   private host(): Host {
     return {
-      render: (state) => this.post({ type: "state", state }),
+      render: (state) => {
+        this.post({ type: "state", state })
+        this.onState(state)
+      },
+      post: (update) => this.post(update),
       openFile: (file, line) => void openFile(file, line),
       openDiff: (file, patch, isProposed) =>
-        void openDiff(file, patch, isProposed).catch((cause) => this.error(errorText(cause))),
+        void openDiff(file, patch, isProposed).catch((cause) => this.app.error(errorText(cause))),
       pickFiles: pickFiles,
-      createAgent: () => void this.createAgent(),
-      setup: () => this.terminal(["setup"], "RockyCoder setup"),
-      reconnect: () => void this.reconnect(),
-      autoApproveEdits: () => setting("autoApproveEdits", false),
-      error: (message) => this.error(message),
+      createAgent: () => void this.app.createAgent(),
+      setup: () => this.app.terminal(["setup"], "RockyCoder setup"),
+      reconnect: () => void this.app.reconnect(),
+      defaultMode: () => (setting("autoApproveEdits", false) ? "auto" : setting<Mode>("initialMode", "ask")),
+      savePaste: (name, _mime, data) => this.app.savePaste(name, data),
+      openInTab: () => this.app.openTab(),
+      error: (message) => this.app.error(message),
+    }
+  }
+
+  /** Side effects of a new state: the tab title, and opening the diff of an edit waiting for approval. */
+  private onState(state: State) {
+    if (state.title !== this.title) {
+      this.title = state.title
+      this.retitle?.(state.title)
+    }
+    if (!setting("openDiffOnPermission", true)) return
+    for (const permission of state.permissions) {
+      if (this.shown.has(permission.id)) continue
+      this.shown.add(permission.id)
+      const file = permission.files[0]
+      if (file) void openDiff(file.file, file.patch, true).catch(() => undefined)
     }
   }
 
   /** The panel before there is a controller: only the connection status means anything. */
-  private renderStatus() {
-    if (this.current) return this.post({ type: "state", state: this.current.snapshot })
+  private renderStatus(connection: State["connection"]) {
+    if (this.controller) return this.post({ type: "state", state: this.controller.snapshot })
     this.post({
       type: "state",
       state: {
-        connection: this.status,
+        connection,
         directory: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "",
         sessions: [],
         messages: [],
@@ -285,17 +442,11 @@ class ChatPanel implements vscode.WebviewViewProvider, vscode.Disposable {
         attachments: [],
         changes: [],
         view: "chat",
+        mode: "ask",
+        commands: [],
+        includeEditor: true,
       },
     })
-  }
-
-  private post(update: Update) {
-    void this.view?.webview.postMessage(update)
-  }
-
-  private error(message: string) {
-    this.output.appendLine(message)
-    void vscode.window.showErrorMessage(`RockyCoder: ${message}`)
   }
 }
 
@@ -305,6 +456,33 @@ function setting<T>(key: string, fallback: T): T {
 
 function relative(file: string) {
   return vscode.workspace.asRelativePath(file, false)
+}
+
+/** The active editor as context: its selected lines, or just the file. */
+function editorContext(): EditorContext | undefined {
+  const editor = vscode.window.activeTextEditor
+  if (!editor || editor.document.uri.scheme !== "file") return undefined
+  if (editor.selection.isEmpty) return { label: relative(editor.document.uri.fsPath), path: editor.document.uri.fsPath }
+  return selectionContext(editor)
+}
+
+function selectionContext(editor: vscode.TextEditor) {
+  const selection = editor.selection
+  const start = selection.start.line + 1
+  // A selection ending at the start of a line doesn't include that line.
+  const end =
+    selection.end.character === 0 && selection.end.line > selection.start.line
+      ? selection.end.line
+      : selection.end.line + 1
+  const range = new vscode.Range(start - 1, 0, end - 1, editor.document.lineAt(end - 1).text.length)
+  const file = editor.document.uri.fsPath
+  return {
+    label: `${relative(file)}:${start}-${end}`,
+    path: file,
+    range: { start, end },
+    text: editor.document.getText(range),
+    language: editor.document.languageId,
+  }
 }
 
 /** A path from the server: absolute, or relative to the workspace. */
@@ -339,6 +517,7 @@ async function openDiff(file: string, patch: string, isProposed: boolean) {
     contents.set(target.toString(), text)
     return target
   }
+  const options = { preview: true, preserveFocus: true }
   if (isProposed) {
     const after = proposed(current, patch)
     if (after === undefined) throw new Error(`The proposed change no longer fits ${name}; it was changed since.`)
@@ -346,13 +525,20 @@ async function openDiff(file: string, patch: string, isProposed: boolean) {
       "vscode.diff",
       virtual("current", current),
       virtual("proposed", after),
-      `${name} (proposed change)`,
+      `${name} (proposed by RockyCoder)`,
+      options,
     )
     return
   }
   const before = original(current, patch)
   if (before === undefined) throw new Error(`${name} was changed again since, so its earlier version can't be rebuilt.`)
-  await vscode.commands.executeCommand("vscode.diff", virtual("before", before), uri, `${name} (RockyCoder's changes)`)
+  await vscode.commands.executeCommand(
+    "vscode.diff",
+    virtual("before", before),
+    uri,
+    `${name} (RockyCoder's changes)`,
+    options,
+  )
 }
 
 async function pickFiles(): Promise<readonly Attachment[]> {
@@ -384,7 +570,7 @@ function page(webview: vscode.Webview, root: vscode.Uri) {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource}; font-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data: blob:; style-src ${webview.cspSource}; font-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${style}">
 <title>RockyCoder</title>

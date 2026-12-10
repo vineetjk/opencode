@@ -1,0 +1,133 @@
+# RockyCoder for VS Code
+
+A coding agent in your editor, running on your company's own models. Nothing leaves the network.
+
+RockyCoder is a chat panel for the company's private OpenCode build. It reads your project, edits files and runs
+commands, and asks first where your rules say so. The extension starts the local `opencode` background service and
+does everything through it, so it uses the same model endpoints, keys and network guard as the terminal app.
+
+## Install
+
+1. Install the program: `opencode-private-<version>-windows-x64.msi` from the release.
+2. Add your model endpoints once: run `opencode setup` in a terminal, or **RockyCoder: Set Up Model Endpoints** from
+   the Command Palette (`Ctrl+Shift+P`).
+3. Install the extension: download `rockycoder-<version>.vsix` from the same release, then in VS Code open the
+   Extensions view, `...` menu, **Install from VSIX...**
+4. Click the RockyCoder icon in the activity bar, or press `Ctrl+Esc`.
+
+If VS Code can't find the program, set **RockyCoder: Executable** to the full path of `opencode.exe`. By default it
+looks in `%LOCALAPPDATA%\Programs\opencode\` (where the MSI installs it), then on your PATH.
+
+## Using it
+
+### Ask, and give it context
+
+Type in the box at the bottom and press **Enter** (**Shift+Enter** for a new line).
+
+- **The code you're looking at goes along automatically.** The chip above the input shows the open file, or your
+  selected lines. Click it to leave it out of the next message.
+- **`@` mentions a file.** Type `@` and part of a name, pick with the arrow keys and **Enter**.
+- **Paste or drop** screenshots and files into the box. Images go to models that read them.
+- **Right-click** code or files and choose **RockyCoder: Add Selection/File to Chat**, or press `Ctrl+Alt+K`.
+
+The ring next to the `@` button shows how full the model's context is. When it turns yellow, `/compact` summarizes
+the chat so far to free up space.
+
+### Commands
+
+Type `/` to see them all. Your project's own commands and skills appear in the same list.
+
+| Command    | What it does                                 |
+| ---------- | -------------------------------------------- |
+| `/new`     | Start a new chat                             |
+| `/compact` | Summarize the chat so far to free up context |
+| `/history` | Open an earlier chat                         |
+| `/agents`  | Create an agent for a task (see below)       |
+| `/plan`    | Switch to plan mode                          |
+| `/setup`   | Add or change model endpoints and keys       |
+| `/tab`     | Open another chat in an editor tab           |
+
+### Modes
+
+The button at the bottom left shows the mode. Click it or press **Shift+Tab** to switch.
+
+| Mode                      | What happens                                                         |
+| ------------------------- | -------------------------------------------------------------------- |
+| ✋ **Ask before edits**   | Every file edit waits for your approval (the default)                |
+| ⏵⏵ **Edit automatically** | Edits go ahead without asking; commands still follow your rules      |
+| ⏸ **Plan mode**          | Uses the Plan agent: it reads and plans, and doesn't change anything |
+
+### Approving edits and commands
+
+When RockyCoder wants to edit a file or run a command, a card shows exactly what it will do. For an edit, the proposed
+change also opens in VS Code's diff editor. Answer with a click, or the number keys:
+
+1. **Yes**
+2. **Yes, and don't ask again for this**
+3. **No**, then type what it should do instead
+
+### Reviewing changes
+
+Every step shows as a line: `● Edit (file)`, `● Bash (command)`, with the result underneath. Click one to expand it.
+**N files changed** under the input lists everything this chat changed. Click a file to open its diff, where the
+right side is the real file and you can edit it directly.
+
+### Rewind and fork
+
+Hover over one of your messages to see these buttons:
+
+- **↶ Rewind**: go back to before that message. Later messages are hidden, **and their file changes are undone**. The
+  message goes back in the input so you can change it and send it again. Until you send, **Undo** puts everything back.
+- **⑂ Fork**: start a new chat from before that message, and keep the original chat as it is.
+
+### Earlier chats and tabs
+
+Click the chat title to see earlier chats in this folder. Chats are shared with the `opencode` terminal app, so you can
+start in one and carry on in the other. **⧉** (or `/tab`, or `Ctrl+Shift+Alt+Esc`) opens another chat in an editor tab,
+so you can run several at once.
+
+## Agents for your tasks
+
+Click **✦** (or type `/agents`) and describe a task, for example "review STM32 HAL code for blocking calls inside
+interrupts". Your model writes the agent's instructions and picks how much it may do. RockyCoder saves the agent to
+`.opencode/agents/<name>.md` in the project:
+
+| Access        | The agent may                                                                        |
+| ------------- | ------------------------------------------------------------------------------------ |
+| **read-only** | Read and report; it can't edit files or run commands (reviews, audits, explanations) |
+| **edit**      | Edit files; it asks before running commands                                          |
+| **full**      | Follow your normal rules                                                             |
+
+The agent then appears in the agent list next to the mode button, and the main agent can hand work to it. Edit the file
+to refine it, and commit it so the whole team gets it.
+
+## Keys
+
+| Keys                 | Action                                           |
+| -------------------- | ------------------------------------------------ |
+| `Ctrl+Esc`           | Open or focus RockyCoder                         |
+| `Ctrl+Shift+Esc`     | New chat                                         |
+| `Ctrl+Shift+Alt+Esc` | New chat in an editor tab                        |
+| `Ctrl+Alt+K`         | Add the selection to the chat                    |
+| `Shift+Tab`          | Switch mode (in the input)                       |
+| `Esc`                | Stop the current answer                          |
+| `↑`                  | Bring back your last message (in an empty input) |
+| `1` `2` `3`          | Answer a waiting approval                        |
+
+On macOS use `Cmd` for `Ctrl`.
+
+## Settings
+
+| Setting                           | Default |                                                                               |
+| --------------------------------- | ------- | ----------------------------------------------------------------------------- |
+| `rockycoder.executable`           | empty   | Full path to `opencode.exe`, if it isn't found on its own                     |
+| `rockycoder.initialMode`          | `ask`   | Mode for new chats: `ask`, `auto` or `plan`                                   |
+| `rockycoder.openDiffOnPermission` | `true`  | Open an edit's proposed change in the diff editor while it waits for approval |
+
+## Troubleshooting
+
+- **"Can't reach the RockyCoder service"**: check that `opencode --version` works in a terminal, or set
+  `rockycoder.executable`. Then click **Retry**.
+- **No models in the list**: run `/setup` and check the endpoint's base URL and key.
+- **`EGRESS_BLOCKED`**: the endpoint isn't on a private network. `opencode setup` offers to allow its host name.
+- Details of every connection are in **Output > RockyCoder**.
