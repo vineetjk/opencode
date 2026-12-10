@@ -1,6 +1,7 @@
 name: private-release
 
-# Builds the private Windows release of opencode.exe and publishes it as a GitHub Release.
+# Builds RockyCode (the private OpenCode build) for Windows and Ubuntu, and the VS Code extension, and publishes them as
+# a GitHub Release.
 #
 # Start it either way:
 #   - push a tag:   git tag v2.4.6-private.1 && git push origin v2.4.6-private.1
@@ -26,7 +27,7 @@ env:
 
 jobs:
   cli:
-    name: opencode.exe (${{ matrix.target }})
+    name: rockycode.exe (${{ matrix.target }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -49,14 +50,14 @@ jobs:
       - name: Package
         run: |
           version="${VERSION#v}"
-          name="opencode-private-${version}-${{ matrix.target }}"
+          name="rockycode-${version}-${{ matrix.target }}"
           mkdir -p "out/$name"
-          cp packages/cli/dist/cli-${{ matrix.target }}/bin/opencode.exe "out/$name/"
+          cp packages/cli/dist/cli-${{ matrix.target }}/bin/rockycode.exe "out/$name/"
           cp deploy/private/opencode.jsonc deploy/private/managed-opencode.json deploy/private/README.md \
             deploy/private/windows/install.ps1 "out/$name/"
           (cd out && zip -qr "$name.zip" "$name")
           # The executable on its own, for people who only want the .exe.
-          cp "out/$name/opencode.exe" "out/$name.exe"
+          cp "out/$name/rockycode.exe" "out/$name.exe"
       # Per-user MSI: no administrator rights, adds itself to PATH, upgrades in place. wixl has no ARM64 target.
       - name: Build MSI
         if: matrix.target != 'windows-arm64'
@@ -64,11 +65,11 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q wixl msitools
           version="${VERSION#v}"
-          name="opencode-private-${version}-${{ matrix.target }}"
+          name="rockycode-${version}-${{ matrix.target }}"
           # MSI versions are numeric: 2.4.6-private.3 becomes 2.4.6.3.
           build=$(printf '%s' "$version" | grep -oE '[0-9]+$' || echo 0)
           wixl -a x64 -D "Version=${version%%-*}.${build}" -D "SourceDir=out/$name" -o "out/$name.msi" \
-            deploy/private/windows/opencode.wxs
+            deploy/private/windows/rockycode.wxs
           sh deploy/private/windows/msi-path.sh "out/$name.msi"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -79,8 +80,49 @@ jobs:
             out/*.msi
           if-no-files-found: error
 
+  linux:
+    name: rockycode .deb (linux-x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: ./.github/actions/setup-bun
+      - name: Build
+        working-directory: packages/cli
+        env:
+          OPENCODE_TARGET: linux-x64
+          OPENCODE_CHANNEL: private
+        run: |
+          export OPENCODE_VERSION="${VERSION#v}"
+          bun run script/build.ts --skip-web-ui --outdir=dist
+      - name: Package
+        run: |
+          version="${VERSION#v}"
+          binary=packages/cli/dist/cli-linux-x64/bin/rockycode
+          # The .deb for Ubuntu and Debian: installs /usr/bin/rockycode.
+          sh deploy/private/linux/build-deb.sh "$binary" "$version" out amd64
+          # The program alone, for other distributions.
+          name="rockycode-${version}-linux-x64"
+          mkdir -p "out/$name"
+          cp "$binary" deploy/private/opencode.jsonc deploy/private/managed-opencode.json deploy/private/README.md \
+            "out/$name/"
+          tar -C out -czf "out/$name.tar.gz" "$name"
+      - name: Check the package installs and runs
+        run: |
+          sudo apt-get install -y ./out/rockycode_*_amd64.deb
+          rockycode --version
+          rockycode --help | grep -q "rockycode <subcommand>"
+          sudo apt-get remove -y rockycode
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cli-linux-x64
+          path: |
+            out/*.deb
+            out/*.tar.gz
+          if-no-files-found: error
+
   vscode:
-    name: RockyCoder VS Code extension
+    name: RockyCode VS Code extension
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -100,7 +142,7 @@ jobs:
           bun run test
           bun run package
           mkdir -p ../../out
-          cp dist/rockycoder.vsix "../../out/rockycoder-${version}.vsix"
+          cp dist/rockycode.vsix "../../out/rockycode-${version}.vsix"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: vscode
@@ -108,7 +150,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [cli, vscode]
+    needs: [cli, linux, vscode]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -126,23 +168,28 @@ jobs:
           tag="v${version}"
           ls -la assets
           cat > notes.md <<EOF
-          Private build of OpenCode ${version}: no telemetry, no self-update, outbound connections limited to private
-          networks. See deploy/private/README.md in the repository.
+          RockyCode ${version}, the private build of OpenCode: no telemetry, no self-update, outbound connections
+          limited to private networks. See deploy/private/README.md in the repository.
 
           **Windows, pick one:**
-          - \`opencode-private-${version}-windows-x64.msi\`: double-click to install for your user (no admin rights);
-            it adds \`opencode\` to your PATH and upgrades older versions.
-          - \`opencode-private-${version}-windows-x64.exe\`: just the program; rename it to \`opencode.exe\`.
-          - \`opencode-private-${version}-windows-x64.zip\`: the program, config templates and \`install.ps1\`.
+          - \`rockycode-${version}-windows-x64.msi\`: double-click to install for your user (no admin rights);
+            it adds \`rockycode\` to your PATH and replaces older versions, including ones named OpenCode.
+          - \`rockycode-${version}-windows-x64.exe\`: just the program; rename it to \`rockycode.exe\`.
+          - \`rockycode-${version}-windows-x64.zip\`: the program, config templates and \`install.ps1\`.
 
           Use \`-windows-arm64\` for ARM laptops (no MSI) and \`-windows-x64-baseline\` for CPUs without AVX2.
 
-          **VS Code:** \`rockycoder-${version}.vsix\` is the RockyCoder chat extension. Install the program above first,
+          **Ubuntu / Debian (x64):**
+          - \`rockycode_${version/-/+}_amd64.deb\`: \`sudo apt install ./rockycode_${version/-/+}_amd64.deb\`, then run
+            \`rockycode setup\`. Remove with \`sudo apt remove rockycode\`.
+          - \`rockycode-${version}-linux-x64.tar.gz\`: the program alone, for other distributions.
+
+          **VS Code:** \`rockycode-${version}.vsix\` is the RockyCode chat extension. Install the program above first,
           then in VS Code: Extensions view > \`...\` menu > Install from VSIX.
           EOF
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" assets/* --clobber
           else
-            gh release create "$tag" assets/* --title "OpenCode private ${version}" --notes-file notes.md \
+            gh release create "$tag" assets/* --title "RockyCode ${version}" --notes-file notes.md \
               --target "${{ github.sha }}" --prerelease
           fi
