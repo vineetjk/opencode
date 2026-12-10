@@ -21,6 +21,7 @@ import { SessionInbox } from "../inbox.js"
 import { SessionBackground } from "../background.js"
 import { Job } from "../../job.js"
 import { SessionHistory } from "../history.js"
+import { SessionImageDescription } from "../image-description.js"
 import { SessionModelRequest } from "../model-request.js"
 import { SessionModelTransport } from "../model-transport.js"
 import { SessionMessage } from "../message.js"
@@ -67,6 +68,7 @@ const layer = Layer.effect(
     const hooks = yield* PluginHooks.Service
     const jobs = yield* Job.Service
     const title = yield* SessionTitle.Service
+    const images = yield* SessionImageDescription.Service
     const steps = yield* SessionStep.make
     const cwd = yield* SessionCwd.make
     const pty = yield* PersistentPty.Service
@@ -312,6 +314,13 @@ const layer = Layer.effect(
           initial: loaded.initial,
           messages: loaded.messages,
         })
+        // A chat model that can't read images gets them described by one that can.
+        const messages = yield* images.apply({
+          session: loaded.session,
+          agent: loaded.agent.id,
+          model: loaded.model,
+          messages: transcript.messages,
+        })
         const prepared = yield* context.request
           .primary({
             session: loaded.session,
@@ -319,9 +328,7 @@ const layer = Layer.effect(
             model: loaded.model,
             tools: loaded.tools,
             system: transcript.system,
-            messages: stepLimitReached
-              ? [...transcript.messages, Message.assistant(MAX_STEPS_PROMPT)]
-              : transcript.messages,
+            messages: stepLimitReached ? [...messages, Message.assistant(MAX_STEPS_PROMPT)] : [...messages],
             // Keep tool definitions on the final Step to preserve the provider's cached prefix.
             toolChoice: stepLimitReached ? "none" : undefined,
             webSocket: "session",
@@ -556,6 +563,7 @@ export const node = makeLocationNode({
     PluginHooks.node,
     Job.node,
     SessionTitle.node,
+    SessionImageDescription.node,
     MediaLimit.node,
     ThinkingSignature.node,
     Snapshot.node,

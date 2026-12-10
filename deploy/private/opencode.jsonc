@@ -45,6 +45,10 @@
   // The model new sessions use, as <provider>/<model as the server names it>. `rockycode setup` sets it for you.
   // "model": "company-llm/Qwen3.5-122B-A10B",
 
+  // When the chat model can't read images, a vision model describes them for it. It is found by itself (one marked
+  // "reads images"); name it here to choose, or set false to turn this off.
+  // "experimental": { "image_describe": { "model": "company-vlm/Qwen2.5-VL-72B-Instruct" } },
+
   // Belt and braces: these are already off in this build.
   "update": "disable",
   "share": "disabled",

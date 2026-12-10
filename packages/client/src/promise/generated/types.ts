@@ -3028,6 +3028,9 @@ export type ConfigEntry =
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string } }
           part_rows?: boolean
+          image_describe?:
+            | boolean
+            | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string } }
           image_generate?:
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string } }

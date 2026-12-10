@@ -160,6 +160,7 @@ const fakeIdentity = identity("fake", "fake-model")
 const replacementIdentity = identity("fake", "replacement")
 const gptIdentity = identity("openai", "gpt-5")
 const replacementModel = testModel("replacement")
+const visionModel = testModel("vision")
 const compactModel = testModel("compact", { context: 4_000, output: 50 })
 const fullOutputModel = testModel("full-output", { context: 262_144, output: 262_144 })
 const unknownContextModel = testModel("unknown-context", { context: 0, output: 32_000 })
@@ -248,6 +249,10 @@ const makeRunnerState = (compaction?: SessionRunnerModel.Resolved["compaction"])
     }).pipe(Effect.andThen(Deferred.succeed(barrier.release, undefined)), Effect.asVoid)
   return {
     currentModel: model,
+    /** The chat model reads text only, so images need a describing model. */
+    textOnly: false,
+    /** Lists a model that reads images, for describing them. */
+    visionAvailable: false,
     compaction,
     modelResolveHook: resolvesModel,
     systemBaseline: "Initial context",
@@ -368,7 +373,12 @@ const layer = Layer.unwrap(
     const models = Layer.mock(SessionRunnerModel.Service)({
       select: (session) =>
         Effect.sync(() => {
-          const selected = session.model?.id === "replacement" ? replacementModel : state.currentModel
+          const selected =
+            session.model?.id === "replacement"
+              ? replacementModel
+              : session.model?.id === "vision"
+                ? visionModel
+                : state.currentModel
           return {
             info: Model.Info.default(Provider.ID.make(selected.provider), Model.ID.make(selected.id)),
             variant: session.model?.variant,
@@ -377,9 +387,18 @@ const layer = Layer.unwrap(
       resolve: (session) =>
         state.modelResolveHook.pipe(
           Effect.map(() => {
-            const selected = session.model?.id === "replacement" ? replacementModel : state.currentModel
+            const selected =
+              session.model?.id === "replacement"
+                ? replacementModel
+                : session.model?.id === "vision"
+                  ? visionModel
+                  : state.currentModel
             return SessionRunnerModel.resolved(selected, {
-              capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
+              capabilities: {
+                tools: true,
+                input: state.textOnly && selected !== visionModel ? ["text"] : ["text", "image"],
+                output: ["text"],
+              },
               cost: [],
               limit: modelLimits.get(String(selected.id)) ?? defaultModelLimit,
               variant: session.model?.variant,
@@ -460,7 +479,17 @@ const layer = Layer.unwrap(
     const promptModels = Layer.mock(Model.Service, {
       get: () => Effect.undefined,
       all: () => Effect.succeed([]),
-      available: () => Effect.succeed([]),
+      available: () =>
+        Effect.sync(() =>
+          state.visionAvailable
+            ? [
+                {
+                  ...Model.Info.default(Provider.ID.make("fake"), Model.ID.make("vision")),
+                  capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
+                },
+              ]
+            : [],
+        ),
       default: () => Effect.undefined,
       small: () => Effect.undefined,
     })
@@ -3614,6 +3643,51 @@ describe("SessionRunnerLLM", () => {
     yield* s.llm.push(TestLLM.text("Continued", "continued"))
     yield* s.runPrompt("Continue")
     expect(userTexts(s.requests[5])).toContain(`Request 0: ${filler}`)
+  })
+
+  scenario("has a model that reads images describe them for a chat model that can't", function* (s) {
+    const image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    s.textOnly = true
+    s.visionAvailable = true
+    yield* s.session.prompt({
+      sessionID,
+      text: "What does this show?",
+      files: [{ uri: `data:image/png;base64,${image}` }],
+      resume: false,
+    })
+    yield* s.llm.push(
+      TestLLM.text("A single grey pixel.", "description"),
+      TestLLM.text("It is one grey pixel.", "answer-1"),
+      TestLLM.text("Still one grey pixel.", "answer-2"),
+    )
+    yield* s.resume
+    yield* s.runPrompt("And now?")
+
+    const hasMedia = (index: number) =>
+      s.requests[index]?.messages.some((message) => message.content.some((part) => part.type === "media"))
+    // The image goes to the vision model once; both chat requests get its description and no image.
+    expect(s.requests.map((request) => String(request.model.id))).toEqual(["vision", "fake-model", "fake-model"])
+    expect(hasMedia(0)).toBeTrue()
+    expect(hasMedia(1)).toBeFalse()
+    expect(hasMedia(2)).toBeFalse()
+    expect(userTexts(s.requests[1]!).join("\n")).toContain("fake/vision described it:]\nA single grey pixel.")
+    expect(userTexts(s.requests[2]!).join("\n")).toContain("fake/vision described it:]\nA single grey pixel.")
+  })
+
+  scenario("keeps the unreadable-image note when no model reads images", function* (s) {
+    const image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    s.textOnly = true
+    yield* s.session.prompt({
+      sessionID,
+      text: "What does this show?",
+      files: [{ uri: `data:image/png;base64,${image}` }],
+      resume: false,
+    })
+    yield* s.llm.push(TestLLM.text("I can't see it.", "answer"))
+    yield* s.resume
+
+    expect(s.requests.map((request) => String(request.model.id))).toEqual(["fake-model"])
+    expect(userTexts(s.requests[0]!).join("\n")).toContain("this model does not support image input")
   })
 
   scenario("resends compaction as text after payload too large, then shrinks later rejections", function* (s) {

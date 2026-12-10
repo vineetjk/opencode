@@ -155,7 +155,7 @@ const XAI_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp"])
 // (e.g. a Gemini model behind an OpenAI Chat-compatible route).
 const AUDIO_VIDEO_APIS = new Set(["generate-content", "interactions"])
 
-type MediaUpdate = string | { readonly mime: string } | undefined
+export type MediaUpdate = string | { readonly mime: string } | undefined
 
 const unsupportedMedia = (
   media: {
@@ -230,7 +230,7 @@ const mapChanged = <T>(items: ReadonlyArray<T>, map: (item: T) => T): ReadonlyAr
 }
 
 /** Replaces media with text or a repaired MIME type; messages without changes are returned unchanged. */
-const replaceMedia = (
+export const replaceMedia = (
   messages: LLMRequest["messages"],
   replace: (media: {
     mime: string

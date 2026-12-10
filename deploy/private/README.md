@@ -117,8 +117,24 @@ To correct any of that, add the model under `models` in the provider's config en
 `opencode.jsonc` in this folder is a hand-edited alternative to the menu, with keys taken from environment variables.
 To turn discovery off, add `"plugins": ["-opencode.provider.endpoints"]` and list models yourself.
 
-For images: if your main model is text-only, switch the session to a model marked "reads images" with `/models` when
-you attach a screenshot.
+### Images with a text-only chat model
+
+Chat with your LLM and add a vision model (VLM) as a second endpoint; screenshots then just work. When the chat model
+can't read images, RockyCode sends each image to a model that can, asks it to describe the image (all visible text
+exactly, plus layout, values, charts and diagrams), and gives the chat model that description in the image's place.
+Each image is described once; later steps reuse the description while the program runs.
+
+It picks the describing model by itself: a model marked "reads images" from the chat model's own endpoint first, then
+your `company-...` endpoints, then any other; if one fails it tries the next. To choose it, or to turn this off:
+
+```jsonc
+"experimental": {
+  "image_describe": { "model": "company-vlm/Qwen2.5-VL-72B-Instruct" }  // or false to turn it off
+}
+```
+
+With it off, a text-only model is told it can't read the image. You can still switch the chat itself to the vision
+model with `/models` (or the extension's model list) whenever you want it to look at images directly.
 
 ## Lock it down for everyone
 

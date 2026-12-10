@@ -44,6 +44,20 @@ export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
     description:
       "Write each assistant part as its own session_part row instead of rewriting the whole message on every event. Defaults to true; set false to fall back to whole-message writes.",
   }),
+  image_describe: Schema.Union([
+    Schema.Boolean,
+    Schema.Struct({
+      model: ConfigModel.Selection.pipe(optional).annotate({
+        description:
+          "The model that describes images, as providerID/modelID. Without one, the first available model that reads images is used.",
+      }),
+    }),
+  ])
+    .pipe(optional)
+    .annotate({
+      description:
+        "When the chat model can't read images, have a model that can describe each image and send the description instead. On unless set to false.",
+    }),
   image_generate: Schema.Union([
     Schema.Boolean,
     Schema.Struct({

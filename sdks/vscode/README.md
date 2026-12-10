@@ -33,7 +33,8 @@ Type in the box at the bottom and press **Enter** (**Shift+Enter** for a new lin
 - **The code you're looking at goes along automatically.** The chip above the input shows the open file, or your
   selected lines. Click it to leave it out of the next message.
 - **`@` mentions a file.** Type `@` and part of a name, pick with the arrow keys and **Enter**.
-- **Paste or drop** screenshots and files into the box. Images go to models that read them.
+- **Paste or drop** screenshots and files into the box. If your chat model is text-only, your vision model (VLM)
+  describes each image for it automatically, so you can keep chatting with the LLM.
 - **Right-click** code or files and choose **RockyCode: Add Selection/File to Chat**, or press `Ctrl+Alt+K`.
 
 ![An answer with its reasoning folded away; the context meter shows 14% of the model's window used](images/screenshots/chat.png)
