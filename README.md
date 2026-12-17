@@ -1,122 +1,136 @@
-> [!IMPORTANT]
-> **RockyCode: a private build of OpenCode.** The command is `rockycode`. This fork has no telemetry, never updates
-> itself, and refuses connections to public hosts. It is set up for company-hosted OpenAI-compatible models, and ships
-> for Windows (MSI), Ubuntu (.deb) and as the RockyCode VS Code extension. See
-> [deploy/private/README.md](deploy/private/README.md).
+<p align="center"><img src="sdks/vscode/images/logo.svg" width="96" alt="RockyCode logo"></p>
 
-<p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
-<p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
-</p>
+<h1 align="center">RockyCode</h1>
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
-
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+<p align="center">An AI coding agent for your terminal and VS Code that runs on your company's own models.<br>No telemetry, no self-update, and nothing leaves your network.</p>
 
 ---
 
-### Installation
+RockyCode is a private build of [OpenCode](https://github.com/anomalyco/opencode), the open source AI coding agent. It
+keeps everything OpenCode can do (reading your project, editing files, running commands, agents, MCP servers, skills)
+and changes the parts that matter inside a company:
+
+- **Your models, not someone else's.** Point it at any OpenAI-compatible endpoint (vLLM, llama.cpp, LiteLLM, an
+  internal gateway) and it finds the models by itself. A text-only LLM can still read screenshots: a vision model
+  describes them for it.
+- **No data leaves the company.** Telemetry and crash reporting are removed, it never checks for updates, and a network
+  guard inside the program refuses connections to public hosts.
+- **Installs the way your machines do.** A per-user MSI for Windows, a `.deb` for Ubuntu, and a VS Code extension that
+  works like the Claude Code extension.
+
+The command is `rockycode` (`rockycode.exe` on Windows).
+
+## Install
+
+Download the files from this repository's **Releases** page.
+
+**Windows**
+
+- `rockycode-<version>-windows-x64.msi`: double-click to install for your user. No administrator rights needed. It
+  adds `rockycode` to your `PATH` and replaces older versions, including ones named OpenCode.
+- `rockycode-<version>-windows-x64-baseline.msi` is for older CPUs without AVX2, and
+  `rockycode-<version>-windows-arm64.zip` is for ARM laptops.
+
+**Ubuntu and Debian**
 
 ```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
-
-# Package managers
-npm i -g @opencode/cli@latest      # or bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS and Linux (recommended, always up to date)
-brew install opencode              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # Any OS
-nix run github:anomalyco/opencode  # Nix
+sudo apt install ./rockycode_<version>_amd64.deb
 ```
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
+For other Linux distributions, `rockycode-<version>-linux-x64.tar.gz` is the program on its own.
 
-### Desktop App (BETA)
-
-OpenCode is also available as a desktop application. Download it from [opencode.ai/download](https://opencode.ai/download).
-
-| Platform              | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
+Then, in a new terminal:
 
 ```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
+rockycode setup     # add your model endpoints (once)
+cd your-project
+rockycode           # start coding
 ```
 
-To build OpenCode (Rune) from source or try `dev` desktop builds, see [`packages/desktop`](./packages/desktop).
+## Connect your models
 
-#### Installation Directory
+`rockycode setup` opens a menu:
 
-The install script installs OpenCode to `$HOME/.opencode/bin`.
+- **Add a model endpoint:** a name (`LLM`, `Vision`, ...), the base URL (`http://10.0.0.21:8000/v1`) and the API key.
+  It checks the endpoint, saves it as the provider `company-<name>`, keeps the key in the credential store rather than
+  in a file, and lists the models it found.
+- If your gateway doesn't take `Authorization: Bearer`, setup tries `api-key`, `x-api-key` and `apikey` and keeps the
+  one that works.
+- If the server has a company DNS name rather than a private IP address, setup asks before allowing it.
+- **Choose the default model**, **Show available models**, **Edit** and **Remove** are in the same menu.
 
-### Agents
+Models are read from each endpoint's `/models` list and refreshed every five minutes, with their context size and
+whether they read images. You never type model names, but you can override any of it in `opencode.json`.
 
-OpenCode includes two built-in agents you can switch between with the `Tab` key.
+**Screenshots with a text-only model.** Add a vision model (VLM) as a second endpoint. When your chat model can't read
+images, RockyCode has the vision model describe each image and passes the description on. Turn it off or pick the
+model with `experimental.image_describe` in your config.
 
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
+The full guide, with config examples, is in [deploy/private/README.md](deploy/private/README.md).
 
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
+## VS Code extension
 
-Learn more about [agents](https://opencode.ai/docs/agents).
+`rockycode-<version>.vsix` from the same release is a chat panel for VS Code: streaming answers, `@` file mentions,
+`/` commands, ask / auto-edit / plan modes, approvals with diffs, rewind and fork, chat history, and agents you create
+from a one-line description.
 
-### Documentation
+Install the program first. Then in VS Code open the Extensions view, the `...` menu, **Install from VSIX...** and pick
+the file. Click the RockyCode icon in the activity bar, or press `Ctrl+Esc`. The extension uses the installed
+`rockycode` service, so it shares the same endpoints, keys and network guard. More in
+[sdks/vscode/README.md](sdks/vscode/README.md).
 
-For more info on how to configure OpenCode, [**head over to our docs**](https://opencode.ai/docs).
+## Privacy
 
-### Contributing
+| What                          | OpenCode                                           | RockyCode                                                 |
+| ----------------------------- | -------------------------------------------------- | --------------------------------------------------------- |
+| Telemetry and crash reports   | OTLP export and Sentry when configured             | Removed. Logs stay in the local log file.                 |
+| Updates                       | Checks opencode.ai and updates itself              | Never. You roll out new versions yourself.                |
+| Model catalog                 | Downloaded from models.opencode.ai                 | The copy built into the program, or your own mirror.      |
+| OpenCode Zen / Go / free tier | Built in, works signed out                         | Not included.                                             |
+| Web search                    | Works without a key, so searches leave the network | Not included.                                             |
+| Outbound connections          | Anywhere                                           | Only this machine, private addresses and hosts you allow. |
 
-If you're interested in contributing to OpenCode, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
+The network guard covers the RockyCode program itself. Commands the agent runs in the shell (`git push`,
+`npm install`, ...), language servers and MCP servers have their own network access, so for a hard guarantee also limit
+outbound traffic at your firewall or proxy.
 
-### Building on OpenCode
+To enforce settings for everyone on a machine (only `company-*` providers, no web fetch, no plugins or MCP servers
+unless approved), copy `deploy/private/managed-opencode.json` into the system config folder. The guide explains where.
 
-If you are working on a project that's related to OpenCode and is using "opencode" as part of its name, for example "opencode-dashboard" or "opencode-mobile", please add a note to your README to clarify that it is not built by the OpenCode team and is not affiliated with us in any way.
+Settings stay in OpenCode's folders (`~/.config/opencode`, `.opencode/` in projects, `OPENCODE_*` variables), so
+existing setups keep working.
 
----
+## Build from source
 
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+You need Bun 1.4.4.
+
+```bash
+bun install
+OPENCODE_CHANNEL=private OPENCODE_VERSION=2.6.1-private.1 \
+  bun run --cwd packages/cli build --single --skip-web-ui
+./packages/cli/dist/cli-*/bin/rockycode --version
+```
+
+## Releases
+
+`.github/workflows/private-release.yml` builds the Windows MSI, exe and zip, the Ubuntu `.deb` and tarball, and the
+VS Code extension, and publishes them as a GitHub Release. Start it by pushing a tag:
+
+```bash
+git tag v2.6.1-private.1
+git push origin v2.6.1-private.1
+```
+
+OpenCode's own CI and release workflows are kept, unused, in `.github/workflows-upstream/`.
+
+## Keeping up with OpenCode
+
+RockyCode follows OpenCode's `dev` branch. Upstream changes are merged in, and the RockyCode changes (the network guard,
+the removed telemetry and services, model setup, the rename and the packaging) are carried on top. After each merge,
+search the new code for outside hosts as the guide describes.
+
+## Credits and license
+
+RockyCode is built on [OpenCode](https://github.com/anomalyco/opencode) by the OpenCode team and its contributors, and
+almost all of the code here is theirs. It is released under the same [MIT license](LICENSE). RockyCode is not
+affiliated with or endorsed by the OpenCode project; for the original, visit [opencode.ai](https://opencode.ai).
