@@ -1419,7 +1419,9 @@ describe("ModelsDev Service", () => {
       yield* database.db.run(`INSERT INTO kv VALUES ('${cacheKey}', '{"digest":"\\&"}', 0, 0)`)
       yield* kv.set(metaKey, { updatedAt: Date.now(), digest, version: "unknown", etag: "old" })
       const state = yield* Ref.make<MockState>({ ...initialState, etag: "new" })
+      // The private build keeps the catalog refresh off by default, so this opts in to exercise the refresh path.
       const layer = AppNodeBuilder.build(LayerNode.group([ModelsDev.node, Bus.node]), [
+        ModelsDev.node.replace(ModelsDev.configured({ fetch: true })),
         KV.node.replace(Layer.succeed(KV.Service, kv)),
         LayerNodePlatform.httpClient.replace(Layer.succeed(HttpClient.HttpClient, makeMockClient(state))),
       ])

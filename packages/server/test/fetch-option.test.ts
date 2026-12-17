@@ -11,10 +11,10 @@ import { it } from "../../core/test/lib/effect"
 import { createRoutes } from "../src/routes"
 
 // `.invalid` never resolves, so only the embedder's fetch can answer these.
-const consoleServer = "https://console.invalid"
 const mcpServer = "https://mcp.invalid/mcp"
 
-it.live("sends Console config and remote MCP requests through the embedder's fetch", () =>
+// The private build has no Console connection, so only remote MCP traffic goes through the embedder's fetch.
+it.live("sends remote MCP requests through the embedder's fetch", () =>
   Effect.gen(function* () {
     const tmp = yield* tmpdirScoped("opencode-fetch-option-")
     const requested: string[] = []
@@ -76,14 +76,7 @@ it.live("sends Console config and remote MCP requests through the embedder's fet
         Effect.provideContext(context),
       )
 
-    expect(
-      yield* request("POST", "/api/credential", {
-        integrationID: "opencode",
-        value: { type: "key", key: "secret", metadata: { server: consoleServer } },
-      }),
-    ).toBe(200)
     expect(yield* request("GET", "/api/provider")).toBe(200)
-    yield* waitUntil(Effect.sync(() => requested.includes(`${consoleServer}/api/v2/config`)))
 
     yield* waitUntil(
       inLocation(Mcp.Service.use((service) => service.tools())).pipe(

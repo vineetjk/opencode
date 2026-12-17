@@ -239,7 +239,8 @@ const mockConsoleHttp = (consoleConfig: unknown) =>
     }),
   )
 
-it.live("discovers private realtime models from Console config with empty user overrides and from project config via directory header", () =>
+// The private build has no Console connection, so only the project config source is checked here.
+it.live("discovers private realtime models from project config via directory header", () =>
   Effect.gen(function* () {
     const prevOpencode = process.env.OPENCODE_API_KEY
     const prevOpenai = process.env.OPENAI_API_KEY
@@ -253,32 +254,6 @@ it.live("discovers private realtime models from Console config with empty user o
         else process.env.OPENAI_API_KEY = prevOpenai
       }),
     )
-
-    // 1. Console /api/v2/config supplies realtime metadata; user global config and project overrides are both empty.
-    const tmpConsole = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-voice-console-")))
-    const emptyGlobalConsole = path.join(tmpConsole.path, "global")
-    yield* Effect.promise(() => fs.mkdir(emptyGlobalConsole, { recursive: true }))
-    const consoleHandler = yield* ServerFetch.make(
-      {
-        database: { path: ":memory:" },
-        config: { directory: emptyGlobalConsole },
-        fs: { filewatcher: false },
-        models: { fetch: false },
-      },
-      { overrides: [mockConsoleHttp(JSON.parse(liveModelConfig))] },
-    )
-    const fromConsole = yield* waitForVoiceModel(consoleHandler, "opencode/jeff-live")
-    expect(fromConsole).toEqual({
-      default: "opencode/jeff-live",
-      match: {
-        model: "opencode/jeff-live",
-        name: "Jeff Live",
-        engine: "openai-live",
-        provider: "opencode",
-        transports: ["webrtc"],
-        available: true,
-      },
-    })
 
     // 2. Console and global config have no realtime models; project .opencode/opencode.json defines one.
     const tmpProject = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-voice-project-")))
