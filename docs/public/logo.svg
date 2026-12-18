@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8896A"/>
+      <stop offset="1" stop-color="#B5533A"/>
+    </linearGradient>
+    <linearGradient id="rockLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF6EF"/>
+      <stop offset="1" stop-color="#F3DCCD"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <!-- the rock: a faceted boulder -->
+  <path d="M58 184 L82 104 L122 70 L168 84 L200 132 L198 184 Z" fill="url(#rockLight)"/>
+  <path d="M122 70 L140 118 L82 104 Z" fill="#FFFFFF" opacity="0.9"/>
+  <path d="M140 118 L200 132 L168 84 Z" fill="#E9CBB8"/>
+  <path d="M58 184 L82 104 L140 118 L118 184 Z" fill="#F7E6DA"/>
+  <path d="M118 184 L140 118 L200 132 L198 184 Z" fill="#E4C0AA"/>
+  <!-- code chevrons cut into the rock -->
+  <path d="M108 140 L90 156 L108 172" fill="none" stroke="#B5533A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M148 140 L166 156 L148 172" fill="none" stroke="#B5533A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M134 134 L122 178" fill="none" stroke="#B5533A" stroke-width="9" stroke-linecap="round"/>
+  <!-- spark -->
+  <g transform="translate(190 62)" fill="#FFF6EF">
+    <path d="M0 -20 L5 -5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5 -5 Z"/>
+  </g>
+</svg>
