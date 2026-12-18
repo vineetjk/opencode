@@ -232,12 +232,12 @@ describe("machine output formatting", () => {
       'No machine named "x".',
     )
     expect(formatMachineUpdateError({ _tag: "ForbiddenError", message: "disabled" })).toContain(
-      "OPENCODE_FLAGS=machines",
+      "ROCKYCODE_FLAGS=machines",
     )
   })
 
   test("formats actionable error messages", () => {
-    expect(formatMachineError({ _tag: "ForbiddenError", message: "disabled" })).toContain("OPENCODE_FLAGS=machines")
+    expect(formatMachineError({ _tag: "ForbiddenError", message: "disabled" })).toContain("ROCKYCODE_FLAGS=machines")
     expect(formatMachineError({ _tag: "ForbiddenError", message: "disabled" })).toContain("experimental.machines: true")
     expect(formatMachineError({ _tag: "InvalidRequestError", kind: "invalid_name", message: "bad" }, "Bad")).toContain(
       "2 to 63",

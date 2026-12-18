@@ -4,17 +4,23 @@ import path from "path"
 import { Effect } from "effect"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
+import { Brand } from "@opencode/util/brand"
 import { Location } from "../location.js"
 import { Project } from "../project.js"
 import { AbsolutePath } from "../schema.js"
 import type { Options } from "../config.js"
 import { ConfigHost } from "#config-host"
 
-export const names = ["opencode.json", "opencode.jsonc"]
+/** Config file names in load order; `rockycode.json(c)` overrides `opencode.json(c)` in the same folder. */
+export const names = Brand.configFiles
+/** Project config folders in load order; `.rockycode` overrides `.opencode` in the same folder. */
+export const projectFolders = Brand.projectFolders
 
 /** Eligible sources in priority order, including paths that may appear later. */
 export interface Sources {
   readonly system?: { readonly path: AbsolutePath; readonly present: boolean }
+  /** The older `opencode` system folder, read below `system` so policies an administrator put there still apply. */
+  readonly legacySystem?: { readonly path: AbsolutePath; readonly present: boolean }
   /** macOS MDM managed preferences plist (`ai.opencode.managed`), when one is deployed. */
   readonly preferences?: AbsolutePath
   /** Read the Windows Group Policy registry key (`HKLM\SOFTWARE\Policies\opencode`). */
@@ -27,25 +33,34 @@ export interface Sources {
   readonly agents: readonly AbsolutePath[]
 }
 
-/** Platform system configuration directory (`/Library/Application Support/opencode`, `/etc/opencode`, `C:\ProgramData\opencode`). */
+/** Platform system configuration directory (`/Library/Application Support/rockycode`, `/etc/rockycode`, `C:\ProgramData\rockycode`). */
 export function systemDirectory(
   platform: NodeJS.Platform = process.platform,
   windowsDirectory = ConfigHost.windowsDirectory,
 ) {
-  if (platform === "darwin") return AbsolutePath.make("/Library/Application Support/opencode")
-  // ProgramData on the drive Windows runs from, never `%ProgramData%`: whoever launches OpenCode sets its environment,
+  return AbsolutePath.make(systemDirectories(platform, windowsDirectory).current)
+}
+
+/** The system configuration directory under its new and its older (`opencode`) name. */
+export function systemDirectories(
+  platform: NodeJS.Platform = process.platform,
+  windowsDirectory = ConfigHost.windowsDirectory,
+) {
+  // ProgramData on the drive Windows runs from, never `%ProgramData%`: whoever launches RockyCode sets its environment,
   // and managed policy must not follow it.
-  if (platform === "win32")
-    return AbsolutePath.make(path.win32.join(path.win32.parse(windowsDirectory()).root, "ProgramData", "opencode"))
-  return AbsolutePath.make("/etc/opencode")
+  const root = platform === "win32" ? path.win32.parse(windowsDirectory()).root : "/"
+  const { current, legacy } = Brand.systemDirectories(platform, root)
+  return { current: AbsolutePath.make(current), legacy: AbsolutePath.make(legacy) }
 }
 
 /** macOS MDM managed preferences plists, most specific first; the first one present wins. */
 export function preferencePaths(user: string) {
-  const machine = AbsolutePath.make("/Library/Managed Preferences/ai.opencode.managed.plist")
+  // `ai.rockycode.managed` first, then upstream's `ai.opencode.managed`.
+  const names = [`ai.${Brand.folder}.managed.plist`, `ai.${Brand.legacy}.managed.plist`]
+  const machine = names.map((name) => AbsolutePath.make(path.posix.join("/Library/Managed Preferences", name)))
   // Anything but one path segment could point the per-user plist outside Managed Preferences.
-  if (!user || user === "." || user === ".." || /[/\0]/.test(user)) return [machine]
-  return [AbsolutePath.make(path.posix.join("/Library/Managed Preferences", user, "ai.opencode.managed.plist")), machine]
+  if (!user || user === "." || user === ".." || /[/\0]/.test(user)) return machine
+  return [...names.map((name) => AbsolutePath.make(path.posix.join("/Library/Managed Preferences", user, name))), ...machine]
 }
 
 // Keys macOS and MDM profiles inject into managed preferences that are not OpenCode config.
@@ -66,9 +81,11 @@ export function stripPreferenceMetadata(json: string) {
 }
 
 /** Windows Group Policy key whose `Config` string value holds managed config; only administrators can write HKLM. */
-export const registryKey = "HKLM\\SOFTWARE\\Policies\\opencode"
+export const registryKey = `HKLM\\SOFTWARE\\Policies\\${Brand.folder}`
+/** Upstream's key, read when the RockyCode key has no `Config` value. */
+export const legacyRegistryKey = `HKLM\\SOFTWARE\\Policies\\${Brand.legacy}`
 
-/** The project's personal config dir under the global config dir, layered above the repo's own `.opencode` dirs. */
+/** The project's personal config dir under the global config dir, layered above the repo's own `.rockycode` and `.opencode` dirs. */
 export const overlay = Effect.fn("ConfigDiscovery.overlay")(function* (options?: Options) {
   const fs = yield* FSUtil.Service
   const global = yield* Global.Service
@@ -87,10 +104,12 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
     if (typeof options?.system === "string") return AbsolutePath.make(path.resolve(options.system))
     return systemDirectory()
   })()
+  const legacySystem =
+    options?.system === undefined || options.system === true ? systemDirectories().legacy : undefined
   const globalDirectory = AbsolutePath.make(global.config)
   const globalAgentsDirectory = AbsolutePath.make(path.join(global.home, ".agents"))
   const globalClaudeDirectory = AbsolutePath.make(path.join(global.home, ".claude"))
-  const configDirectories = [...(system ? [system] : []), globalDirectory]
+  const configDirectories = [...(legacySystem ? [legacySystem] : []), ...(system ? [system] : []), globalDirectory]
   const globalRoots = yield* Effect.forEach(
     [...configDirectories, globalClaudeDirectory, globalAgentsDirectory],
     (item) => fs.resolve(item),
@@ -105,7 +124,7 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
       : globalRoots.slice(0, configDirectories.length).includes(current)
         ? [location.directory]
         : yield* fs.up({ targets: ["."], start: location.directory }).pipe(Effect.orDie)
-  const candidates = [".claude", ".agents", ".opencode", ...names.toReversed()]
+  const candidates = [".claude", ".agents", ...projectFolders.toReversed(), ...names.toReversed()]
   const discovered = yield* Effect.forEach(
     directories,
     (directory) =>
@@ -161,13 +180,17 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
 
   return {
     system: globalEnabled && system ? { path: system, present: yield* fs.isDir(system) } : undefined,
+    legacySystem:
+      globalEnabled && legacySystem ? { path: legacySystem, present: yield* fs.isDir(legacySystem) } : undefined,
     preferences,
     registry: platformManaged && process.platform === "win32",
     global: globalEnabled ? globalDirectory : undefined,
     explicit: options?.file ? AbsolutePath.make(path.resolve(options.file)) : undefined,
-    direct: visible.filter((item) => ![".agents", ".claude", ".opencode"].includes(path.basename(item))).toReversed(),
+    direct: visible
+      .filter((item) => ![".agents", ".claude", ...projectFolders].includes(path.basename(item)))
+      .toReversed(),
     project: yield* Effect.forEach(
-      visibleEntries.filter((entry) => path.basename(entry.item) === ".opencode").toReversed(),
+      visibleEntries.filter((entry) => projectFolders.includes(path.basename(entry.item))).toReversed(),
       (entry) =>
         entry.missing
           ? Effect.succeed({ path: entry.item, present: false })

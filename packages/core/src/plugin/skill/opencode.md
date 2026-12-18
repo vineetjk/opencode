@@ -1,5 +1,12 @@
 # OpenCode
 
+> **This build is RockyCode**, a private build of OpenCode. The pages below use OpenCode's names; in this build the
+> command is `rockycode`, the global config folder is `~/.config/rockycode/` (an existing `~/.config/opencode/` is
+> still used until the new one exists), config files are `rockycode.json(c)` (`opencode.json(c)` is still read, and a
+> `rockycode` file wins in the same folder), the project folder is `.rockycode/` (`.opencode/` is still read), the
+> system folder is `/etc/rockycode` (also `/etc/opencode`), and environment variables start with `ROCKYCODE_` (each
+> `OPENCODE_` variable still works). Use these names when you answer or edit config.
+
 This is an index of core OpenCode concepts. Before answering a question or
 editing config, fetch the linked page at <https://opencode.ai/docs/> and use it
 as the source of truth. Follow links from that page for detail, or fetch
