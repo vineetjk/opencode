@@ -125,4 +125,19 @@ describe("allowlist files", () => {
     const error = await fetch("http://llm.corp.example/v1/models").catch((error: unknown) => error)
     expect(error).not.toBeInstanceOf(Egress.BlockedError)
   })
+
+  test("reaches the web sites only while web mode is on", async () => {
+    writeFileSync(Egress.webUserFile(), "# sites for web mode\ndocs.vendor.example\n")
+    await expect(fetch("http://docs.vendor.example/manual")).rejects.toBeInstanceOf(Egress.BlockedError)
+    const project = {}
+    Egress.web(project, true)
+    expect(Egress.webOn()).toBe(true)
+    // Allowed now, so the request gets past the guard and fails on DNS instead.
+    const error = await fetch("http://docs.vendor.example/manual").catch((error: unknown) => error)
+    expect(error).not.toBeInstanceOf(Egress.BlockedError)
+    await expect(fetch("http://other.vendor.example/")).rejects.toBeInstanceOf(Egress.BlockedError)
+    Egress.web(project, false)
+    expect(Egress.webOn()).toBe(false)
+    await expect(fetch("http://docs.vendor.example/manual")).rejects.toBeInstanceOf(Egress.BlockedError)
+  })
 })

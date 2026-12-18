@@ -14398,6 +14398,14 @@ impl ConfigEntryDocumentInfoWebsearch {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigEntryDocumentInfoWeb {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub searxng: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ConfigEntryDocumentInfoPluginsItemObject {
     pub package: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -14843,27 +14851,27 @@ impl ConfigEntryDocumentInfoExperimentalVideoGenerate {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-pub struct ConfigEntryDocumentInfoExperimentalImageGenerateObject {
+pub struct ConfigEntryDocumentInfoExperimentalImageDescribeObject {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ConfigEntryDocumentInfoModel>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
-pub enum ConfigEntryDocumentInfoExperimentalImageGenerate {
+pub enum ConfigEntryDocumentInfoExperimentalImageDescribe {
     Bool(bool),
-    Object(ConfigEntryDocumentInfoExperimentalImageGenerateObject),
+    Object(ConfigEntryDocumentInfoExperimentalImageDescribeObject),
     /// A shape this client does not know, kept as it arrived.
     Unknown(serde_json::Value),
 }
 
-impl<'de> Deserialize<'de> for ConfigEntryDocumentInfoExperimentalImageGenerate {
+impl<'de> Deserialize<'de> for ConfigEntryDocumentInfoExperimentalImageDescribe {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         crate::de::union(deserializer, Self::from_raw)
     }
 }
 
-impl ConfigEntryDocumentInfoExperimentalImageGenerate {
+impl ConfigEntryDocumentInfoExperimentalImageDescribe {
     fn from_raw(raw: &crate::de::Raw) -> Result<Self, serde_json::Error> {
         if let Ok(member) = raw.decode() {
             return Ok(Self::Bool(member));
@@ -15002,7 +15010,9 @@ pub struct ConfigEntryDocumentInfoExperimental {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part_rows: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub image_generate: Option<ConfigEntryDocumentInfoExperimentalImageGenerate>,
+    pub image_describe: Option<ConfigEntryDocumentInfoExperimentalImageDescribe>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_generate: Option<ConfigEntryDocumentInfoExperimentalImageDescribe>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subagent_depth: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -15067,6 +15077,8 @@ pub struct ConfigEntryDocumentInfo {
     pub references: Option<IndexMap<String, ConfigEntryDocumentInfoReferencesValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub websearch: Option<ConfigEntryDocumentInfoWebsearch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web: Option<ConfigEntryDocumentInfoWeb>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugins: Option<Vec<ConfigEntryDocumentInfoPluginsItem>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

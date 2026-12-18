@@ -498,6 +498,7 @@ describe("LocationServiceMap", () => {
           expect(blockedState.providers.some((provider) => provider.id === blockedID)).toBe(true)
           expect(blockedState.providers.some((provider) => provider.id === allowedID)).toBe(false)
           // Code Mode and media generation depend on the bundled catalog (usable image and video models), not the location.
+          // websearch is always registered; models only see it while web mode gives it a search provider.
           const media = ["generate_image", "generate_video"]
           const builtIn = (name: string) => name !== "execute" && !media.includes(name)
           const blockedTools = blockedState.tools.map((tool) => tool.name)
@@ -512,6 +513,7 @@ describe("LocationServiceMap", () => {
             "skill",
             "subagent",
             "webfetch",
+            "websearch",
             "write",
           ])
           const allowedState = yield* update(allowed.path, allowedID)
@@ -531,6 +533,7 @@ describe("LocationServiceMap", () => {
             "skill",
             "subagent",
             "webfetch",
+            "websearch",
             "write",
           ])
         }),
