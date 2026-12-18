@@ -1,0 +1,29 @@
+[package]
+name = "rockycode-setup"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "RockyCode Setup: the first-run wizard and settings window for RockyCode"
+license = "MIT"
+publish = false
+
+[dependencies]
+dirs = "6"
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "glow", "wayland", "x11", "clipboard"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+jsonc-parser = { version = "0.34", features = ["cst", "serde_json"] }
+open = "5"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+ureq = { version = "3", features = ["platform-verifier", "json"] }
+
+[build-dependencies]
+winresource = "0.1.34"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"

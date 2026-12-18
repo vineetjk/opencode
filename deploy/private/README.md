@@ -207,6 +207,34 @@ To lock it down for everyone on the machine, copy the policy into place:
 `sudo install -Dm644 /usr/share/rockycode/config-templates/managed-opencode.json /etc/opencode/opencode.json`.
 Remove the program with `sudo apt remove rockycode`; your settings and chats stay in your home folder.
 
+## RockyCode Setup (settings window)
+
+RockyCode Setup (`rockycode-setup`, source in [`packages/rockycode-setup`](../../packages/rockycode-setup)) is a small
+Rust desktop window for the same settings, for people who would rather not edit files or use the terminal menu. The MSI
+and `install.ps1` add it to the Start menu, and the .deb adds it to the app menu. On first run it opens a wizard:
+
+1. **Model endpoints:** add, check, edit and remove endpoints. It checks `GET <baseURL>/models` and the key header
+   exactly like `rockycode setup`, and saves keys through `rockycode setup --key` (the key goes over standard input to
+   RockyCode's credential store, never into a file, a command line or a log).
+2. **Models:** the default model, which model describes pictures for text-only models, and per-model overrides (name,
+   context size, image input).
+3. **Network:** your `egress-allow.txt`, with the hosts your endpoints need, plus the admin list and environment
+   variables, read only.
+4. **Permissions:** quick choices (ask before edits and commands, or allow them), per-tool settings and specific rules.
+
+Afterwards it opens as a settings window with the same pages, plus **General** (user name, shell, default agent,
+sharing, snapshots, automatic updates), **Company policy** (shows the admin policy file, and the command to install the
+template) and **Advanced** (the raw config file, with its comments kept). It edits the same
+config file RockyCode reads and keeps comments and key order. It makes no outside connections of its own: the only
+requests it sends are the endpoint checks you start.
+
+Run `rockycode-setup --wizard` to go through the wizard again. Build it with Rust 1.95 or newer:
+
+```bash
+cd packages/rockycode-setup
+cargo build --release   # add --target x86_64-pc-windows-gnu to cross-build the Windows .exe
+```
+
 ## VS Code: RockyCode
 
 `rockycode-<version>.vsix` from the release is a chat panel for VS Code, in the style of the Claude Code extension:
@@ -245,6 +273,6 @@ next refresh the lockfile.
 
 Since 2.6, upstream's desktop app is a new program written in Rust (`packages/desktop`, "OpenCode Rune"); the old
 Electron desktop app and the `packages/app` web app it used are gone, and with them their Sentry, update and What's New
-code. This build does not ship the Rust desktop app: the release workflow builds only the `rockycode` program and the
-VS Code extension. If you ever build the desktop app, note that it has its own updater and download feeds on
+code. This build does not ship the Rust desktop app: the release workflow builds only the `rockycode` program, RockyCode
+Setup (a separate settings window with no updater) and the VS Code extension. If you ever build the desktop app, note that it has its own updater and download feeds on
 opencode.ai, which the network guard (a TypeScript module) does not cover.
