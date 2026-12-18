@@ -4,7 +4,8 @@
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1
 #
 # Copies the .exe files to %LOCALAPPDATA%\Programs\rockycode and adds that folder to your PATH. Nothing is downloaded.
-# Afterwards, run `rockycode setup` to add your model endpoints.
+# If rockycode-setup.exe is in the folder, a "RockyCode Setup" Start menu entry is added and the setup window opens,
+# where you can add your model endpoints (or run `rockycode setup` in a terminal instead).
 param(
   [string]$Destination = (Join-Path $env:LOCALAPPDATA "Programs\rockycode")
 )
@@ -30,5 +31,19 @@ if (-not (($userPath -split ";") -contains $Destination)) {
 
 Write-Host ""
 Write-Host "Installed to $Destination."
-Write-Host "Next, open a NEW terminal and run:"
-Write-Host "  rockycode setup"
+
+$setupApp = Join-Path $Destination "rockycode-setup.exe"
+if (Test-Path $setupApp) {
+  $programs = [Environment]::GetFolderPath("Programs")
+  $shell = New-Object -ComObject WScript.Shell
+  $shortcut = $shell.CreateShortcut((Join-Path $programs "RockyCode Setup.lnk"))
+  $shortcut.TargetPath = $setupApp
+  $shortcut.WorkingDirectory = $Destination
+  $shortcut.Description = "Set up RockyCode and change its settings"
+  $shortcut.Save()
+  Write-Host "Added RockyCode Setup to the Start menu. Opening it now to add your model endpoints."
+  Start-Process -FilePath $setupApp -ArgumentList "--wizard"
+} else {
+  Write-Host "Next, open a NEW terminal and run:"
+  Write-Host "  rockycode setup"
+}
