@@ -17,7 +17,7 @@ to opencode.ai or any other outside service, and a network guard inside the app 
 | What's New                  | Desktop app downloads `opencode.ai/changelog.json` after an update                                                                               | Never fetched.                                                                                                   |
 | Model catalog               | Refreshed from `models.opencode.ai` every few minutes                                                                                            | Uses the catalog bundled in the binary. Refreshes only from an internal mirror you set in `OPENCODE_MODELS_URL`. |
 | OpenCode Console / Zen / Go | Built-in provider that works signed-out and sends prompts to opencode.ai                                                                         | Not registered.                                                                                                  |
-| Web search                  | Exa works without a key, so agents' searches leave the network                                                                                   | No web search providers and no `websearch` tool.                                                                 |
+| Web search                  | Exa works without a key, so agents' searches leave the network                                                                                   | No hosted providers. Off by default; opt-in web mode searches through your own SearXNG (see below).              |
 | Machines over Iroh          | Uses n0's public relays and discovery servers                                                                                                    | Iroh is never started; machines connect over WebSockets only.                                                    |
 | Notification icon           | Loaded from opencode.ai                                                                                                                          | Loaded from the app's own files.                                                                                 |
 | **Network guard**           | —                                                                                                                                                | New. See below.                                                                                                  |
@@ -42,6 +42,7 @@ Anything else fails before a byte is sent, with an error naming the host:
 ```text
 EGRESS_BLOCKED: Blocked outbound fetch connection to api.openai.com: this build only reaches private networks.
 To allow it, run rockycode setup, or add the host to egress-allow.txt in your config folder.
+For a site to read in web mode, add it to web-allow.txt.
 ```
 
 If your model servers have company DNS names, `rockycode setup` offers to allow them. To do it by hand, put one host
@@ -67,7 +68,8 @@ The guard runs inside the RockyCode process. These have their own network stack:
 - the desktop app (see below).
 
 For a hard guarantee, also block outbound traffic at the network: run RockyCode on machines whose firewall or egress
-proxy only reaches your internal ranges. The policies below stop agents from using the browser and `webfetch`.
+proxy only reaches your internal ranges. The policies below stop agents from using the browser and `webfetch`, and keep
+web mode off.
 
 Syntax highlighting for some languages in the terminal UI downloads tree-sitter grammars from GitHub the first time a
 file of that language is shown. With the guard on those downloads are refused and the file is shown without
@@ -136,6 +138,96 @@ your `company-...` endpoints, then any other; if one fails it tries the next. To
 With it off, a text-only model is told it can't read the image. You can still switch the chat itself to the vision
 model with `/models` (or the extension's model list) whenever you want it to look at images directly.
 
+## Web mode
+
+Web mode lets agents look things up when accuracy matters: a library's current API, a datasheet, an error message. It
+is off by default. While it is off, the `websearch` tool is hidden and no search goes anywhere.
+
+When it is on:
+
+- **Search** goes only to a SearXNG instance you host. SearXNG is an open-source metasearch engine: RockyCode sends it
+  the query, and it asks public search engines and returns the results. No search API key or outside AI service is
+  involved, and SearXNG is the only search provider RockyCode offers in web mode.
+- **Reading pages** with `webfetch` reaches only the sites you list in `web-allow.txt`, besides the private hosts the
+  guard always allows.
+
+The search text itself does leave your network through SearXNG, as it would from a browser. Agents may put code
+identifiers or error messages in a query, so keep web mode off in projects where that matters.
+
+### 1. Run SearXNG
+
+On a machine inside your network that can reach the internet, with Docker:
+
+```bash
+mkdir -p searxng && cat > searxng/settings.yml <<'YAML'
+use_default_settings: true
+server:
+  secret_key: "replace-with-a-long-random-string"
+  limiter: false
+search:
+  formats: [html, json]
+YAML
+docker run -d --name searxng --restart unless-stopped -p 8080:8080 \
+  -v "$PWD/searxng:/etc/searxng" searxng/searxng
+```
+
+`formats` must include `json`, because RockyCode reads the JSON results. Check it with
+`curl "http://<host>:8080/search?q=test&format=json"`.
+
+If SearXNG has a private address (`10.x`, `192.168.x`, a `.internal` name, ...), the guard already allows it. If it
+has a company DNS name, add that name to `egress-allow.txt`.
+
+### 2. Turn web mode on
+
+In your config (`~/.config/opencode/opencode.json` for you, or a project's `opencode.json` for one project):
+
+```json
+{
+  "web": {
+    "enabled": true,
+    "searxng": "http://10.0.0.30:8080"
+  }
+}
+```
+
+Each field comes from the highest config layer that sets it, so you can keep `searxng` in your own config and put just
+`"web": { "enabled": true }` in the projects where you want it, or `"enabled": false` in a project to keep it off there.
+Changes apply without a restart.
+
+### 3. List the sites agents may read
+
+Put one host per line in `web-allow.txt` in your config folder (beside `egress-allow.txt`), or in the system config
+folder for everyone on the machine. Exact names and `*.` wildcards work, and `#` starts a comment:
+
+```text
+# Documentation
+docs.python.org
+developer.mozilla.org
+# Code and Q&A
+github.com
+raw.githubusercontent.com
+stackoverflow.com
+# Vendor manuals
+www.st.com
+www.ti.com
+```
+
+The `OPENCODE_WEB_ALLOW` environment variable takes the same comma-separated list. These hosts are reachable only while
+web mode is on: with it off they are blocked like any other public host. While web mode is on in any project you have
+open, the whole RockyCode process can reach them, not only `webfetch`. A host you put in `egress-allow.txt` stays
+reachable whether web mode is on or not.
+
+### For administrators
+
+Managed config loads last, so it decides:
+
+- `"web": { "enabled": false }` keeps web mode off for everyone. `managed-opencode.json` below does this.
+- `"web": { "searxng": "http://..." }` points everyone at the company's SearXNG; users then turn web mode on per
+  project.
+- `{ "action": "websearch.use", "resource": "searxng", "effect": "deny" }` blocks search, and the `tool.use` statement
+  for `webfetch:*` blocks reading pages.
+- `web-allow.txt` in the system config folder is the site list for everyone on the machine.
+
 ## Lock it down for everyone
 
 `managed-opencode.json` is a system policy file. Users and repositories cannot override it.
@@ -147,8 +239,9 @@ model with `/models` (or the extension's model list) whenever you want it to loo
 | Windows  | `C:\ProgramData\opencode\opencode.json` (see the folder permissions note in `services/site/src/docs/content/enterprise.mdx`) |
 
 It allows only providers whose ID starts with `company-`, so a personal `OPENAI_API_KEY` or AWS credentials in someone's
-environment cannot activate a cloud provider. It also blocks `webfetch`, the agent browser, remote pairing, npm
-plugins and MCP servers. To approve an MCP server or plugin, add an `allow` statement after the `deny`:
+environment cannot activate a cloud provider. It also keeps web mode off and blocks `webfetch`, the agent browser, remote
+pairing, npm plugins and MCP servers. To allow web mode, set `"enabled": true` (or remove the `web` setting) and remove
+the `webfetch` statement. To approve an MCP server or plugin, add an `allow` statement after the `deny`:
 
 ```json
 { "action": "mcp.use", "resource": "jira", "effect": "allow" }

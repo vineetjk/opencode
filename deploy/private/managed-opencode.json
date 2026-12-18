@@ -1,4 +1,6 @@
 {
+  "web": { "enabled": false },
+
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
     { "action": "provider.use", "resource": "company-*", "effect": "allow" },

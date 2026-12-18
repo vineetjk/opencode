@@ -110,6 +110,8 @@ import { TodoTool } from "../tool/plugin/todo.js"
 import { Tool } from "../tool.js"
 import { ToolOutput } from "../tool-output.js"
 import { WebFetchTool } from "../tool/plugin/webfetch.js"
+import { WebSearchTool } from "../tool/plugin/websearch.js"
+import { WebSearchSearxng } from "./websearch/searxng.js"
 import { WellKnown } from "../wellknown.js"
 import { WriteTool } from "../tool/plugin/write.js"
 import { AgentPlugin } from "./agent.js"
@@ -239,8 +241,10 @@ const pre = [
   VcsHgPlugin.Plugin,
   ModelsDevPlugin,
   ...ProviderPlugins,
-  // No web search providers or websearch tool in this build: Exa answers without an API key, so agents' searches
-  // would leave the network by default.
+  // No hosted web search providers in this build: Exa answers without an API key, so agents' searches would leave
+  // the network by default. Web search comes only from opt-in web mode (SearXNG), and the websearch tool stays hidden
+  // until it registers a provider.
+  WebSearchTool.Plugin,
   PatchTool.Plugin,
   ...OptimizePlugin.Plugins,
   VerbosityPlugin.Plugin,
@@ -301,6 +305,8 @@ const post = [
   GatewayDiscoveryPlugin,
   // Run the dynamic npm SDK loader after SDK, instance, and external plugins register their `sdk` hooks.
   DynamicProviderPlugin,
+  // Before the websearch observer, so an explicit `websearch` setting overrides web mode's default provider.
+  WebSearchSearxng.Plugin,
   ConfigObservers.websearch,
   ConfigPolicyPlugin.Plugin,
 ] as const satisfies readonly InternalPlugin[]
