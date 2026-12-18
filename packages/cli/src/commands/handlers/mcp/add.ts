@@ -38,12 +38,11 @@ export default Runtime.handler(
 )
 
 export async function resolveConfigPath(directory: string) {
-  const candidates = [
-    path.join(directory, "opencode.json"),
-    path.join(directory, "opencode.jsonc"),
-    path.join(directory, ".opencode", "opencode.json"),
-    path.join(directory, ".opencode", "opencode.jsonc"),
-  ]
+  // RockyCode's names first (they win when both exist), then upstream's; a new file is `rockycode.json`.
+  const names = ["rockycode.json", "rockycode.jsonc", "opencode.json", "opencode.jsonc"]
+  const candidates = [directory, path.join(directory, ".rockycode"), path.join(directory, ".opencode")].flatMap(
+    (folder) => names.map((name) => path.join(folder, name)),
+  )
   for (const candidate of candidates) {
     if (
       await stat(candidate).then(

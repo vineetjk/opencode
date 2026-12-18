@@ -25,8 +25,8 @@ trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 
 install -Dm755 "$binary" "$root/usr/bin/rockycode"
-install -Dm644 "$templates/opencode.jsonc" "$root/usr/share/rockycode/config-templates/opencode.jsonc"
-install -Dm644 "$templates/managed-opencode.json" "$root/usr/share/rockycode/config-templates/managed-opencode.json"
+install -Dm644 "$templates/rockycode.jsonc" "$root/usr/share/rockycode/config-templates/rockycode.jsonc"
+install -Dm644 "$templates/managed-rockycode.json" "$root/usr/share/rockycode/config-templates/managed-rockycode.json"
 install -Dm644 "$templates/README.md" "$root/usr/share/rockycode/config-templates/README.md"
 install -d "$root/usr/share/doc/rockycode"
 cat > "$root/usr/share/doc/rockycode/copyright" <<COPYRIGHT

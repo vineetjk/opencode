@@ -1,10 +1,10 @@
-// Company model endpoints for OpenCode.
+// Company model endpoints for RockyCode.
 //
 // The easy way: run `rockycode setup` and add your endpoints from the menu. It writes this file for you, stores the
-// API keys in OpenCode's credential store, and checks each endpoint.
+// API keys in RockyCode's credential store, and checks each endpoint.
 //
-// By hand: copy this file to ~/.config/opencode/opencode.jsonc (macOS and Linux) or
-// %USERPROFILE%\.config\opencode\opencode.jsonc (Windows) and change the base URLs. Models are listed automatically
+// By hand: copy this file to ~/.config/rockycode/rockycode.jsonc (macOS and Linux) or
+// %USERPROFILE%\.config\rockycode\rockycode.jsonc (Windows) and change the base URLs. Models are listed automatically
 // from each endpoint's GET <baseURL>/models, so you don't type model names. Keys come from the environment variables
 // in "env", or from `rockycode setup` / `/connect`.
 //

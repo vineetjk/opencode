@@ -216,7 +216,7 @@ class App implements vscode.WebviewViewProvider, vscode.Disposable {
     const folder = vscode.workspace.workspaceFolders?.[0]
     if (!folder)
       return void vscode.window.showWarningMessage(
-        "Open a folder first: agents are saved in the project's .opencode/agents folder.",
+        "Open a folder first: agents are saved in the project's .rockycode/agents folder.",
       )
     const task = await vscode.window.showInputBox({
       title: "Create an agent",
@@ -237,7 +237,7 @@ class App implements vscode.WebviewViewProvider, vscode.Disposable {
         },
         () => draft(connection.client, task, selected ? parseModel(selected) : undefined),
       )
-      const directory = vscode.Uri.joinPath(folder.uri, ".opencode", "agents")
+      const directory = vscode.Uri.joinPath(folder.uri, await projectFolder(folder.uri), "agents")
       await vscode.workspace.fs.createDirectory(directory)
       const file = await unusedFile(directory, result.name)
       await vscode.workspace.fs.writeFile(file, Buffer.from(render(result), "utf8"))
@@ -580,4 +580,16 @@ function page(webview: vscode.Webview, root: vscode.Uri) {
 <script nonce="${nonce}" src="${script}"></script>
 </body>
 </html>`
+}
+
+// Agents go in .rockycode, unless the project only has the older .opencode folder.
+async function projectFolder(root: vscode.Uri) {
+  const exists = (name: string) =>
+    vscode.workspace.fs.stat(vscode.Uri.joinPath(root, name)).then(
+      () => true,
+      () => false,
+    )
+  if (await exists(".rockycode")) return ".rockycode"
+  if (await exists(".opencode")) return ".opencode"
+  return ".rockycode"
 }

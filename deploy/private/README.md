@@ -1,8 +1,10 @@
 # RockyCode: private build of OpenCode
 
 RockyCode is this fork's name: the command is `rockycode` (`rockycode.exe` on Windows) and the VS Code extension is
-RockyCode. Settings stay in OpenCode's folders (`~/.config/opencode`, `/etc/opencode`, `.opencode/` in projects, and the
-`OPENCODE_*` environment variables), so existing setups keep working and upstream changes still merge cleanly.
+RockyCode. Settings live in RockyCode's own places: `~/.config/rockycode`, `/etc/rockycode`, `.rockycode/` in projects,
+`rockycode.json` and `ROCKYCODE_*` environment variables. The older OpenCode places (`~/.config/opencode`,
+`/etc/opencode`, `.opencode/`, `opencode.json`, `OPENCODE_*`) are still read, so existing setups keep working. Internal
+package names are unchanged, so upstream changes still merge cleanly.
 
 This fork is built to run inside a company network with company-hosted models. Nothing it does on its own sends data
 to opencode.ai or any other outside service, and a network guard inside the app refuses connections to public hosts.
@@ -33,9 +35,10 @@ opens must go to:
 - a private address: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `100.64.0.0/10`, `fc00::/7`,
   `fe80::/10`;
 - an internal-only DNS name ending in `.local`, `.internal`, `.lan`, `.localhost` or `.home.arpa`;
-- or a host listed in an allowlist: the `OPENCODE_EGRESS_ALLOW` environment variable, `egress-allow.txt` in your
-  config folder (`rockycode setup` adds hosts there), or `egress-allow.txt` in the system config folder (`/etc/opencode`,
-  `/Library/Application Support/opencode`, `C:\ProgramData\opencode`) for administrators.
+- or a host listed in an allowlist: the `ROCKYCODE_EGRESS_ALLOW` environment variable, `egress-allow.txt` in your
+  config folder (`rockycode setup` adds hosts there), or `egress-allow.txt` in the system config folder (`/etc/rockycode`,
+  `/Library/Application Support/rockycode`, `C:\ProgramData\rockycode`, or the older `opencode` folder) for
+  administrators.
 
 Anything else fails before a byte is sent, with an error naming the host:
 
@@ -45,7 +48,7 @@ To allow it, run rockycode setup, or add the host to egress-allow.txt in your co
 ```
 
 If your model servers have company DNS names, `rockycode setup` offers to allow them. To do it by hand, put one host
-per line in `egress-allow.txt` in your config folder (`~/.config/opencode/`, or `%USERPROFILE%\.config\opencode\` on
+per line in `egress-allow.txt` in your config folder (`~/.config/rockycode/`, or `%USERPROFILE%\.config\rockycode\` on
 Windows). Exact names and `*.` wildcards are supported:
 
 ```text
@@ -55,7 +58,7 @@ llm.example.corp
 
 The files are read again whenever a connection would be blocked, so changes apply without restarting anything.
 
-The allowlist only comes from the environment and those files. A provider's `baseURL` in an `opencode.json` never opens
+The allowlist only comes from the environment and those files. A provider's `baseURL` in a `rockycode.json` never opens
 a route by itself, so a repository's config cannot send code to a host you did not approve.
 
 ### What the guard does not cover
@@ -84,7 +87,7 @@ rockycode setup
 
 - **Add a model endpoint:** give it a name (`LLM`, `Vision`, ...), the base URL (`http://10.0.0.21:8000/v1`; a bare
   host gets `/v1` added) and the API key. It checks `GET <baseURL>/models`, saves the endpoint as provider
-  `company-<name>` in your global `opencode.json`, stores the key in OpenCode's credential store (not in the file), and
+  `company-<name>` in your global `rockycode.json`, stores the key in RockyCode's credential store (not in the file), and
   lists the models it found.
 - The key is sent as `Authorization: Bearer <key>`. If the server refuses that, setup tries the `api-key`,
   `x-api-key` and `apikey` headers, and saves the one that works as `settings.apiKeyHeader` (you can also set it by
@@ -114,7 +117,7 @@ To correct any of that, add the model under `models` in the provider's config en
 }
 ```
 
-`opencode.jsonc` in this folder is a hand-edited alternative to the menu, with keys taken from environment variables.
+`rockycode.jsonc` in this folder is a hand-edited alternative to the menu, with keys taken from environment variables.
 To turn discovery off, add `"plugins": ["-opencode.provider.endpoints"]` and list models yourself.
 
 ### Images with a text-only chat model
@@ -138,13 +141,13 @@ model with `/models` (or the extension's model list) whenever you want it to loo
 
 ## Lock it down for everyone
 
-`managed-opencode.json` is a system policy file. Users and repositories cannot override it.
+`managed-rockycode.json` is a system policy file. Users and repositories cannot override it.
 
-| Platform | Copy it to                                                                                                                   |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Linux    | `/etc/opencode/opencode.json`                                                                                                |
-| macOS    | `/Library/Application Support/opencode/opencode.json`                                                                        |
-| Windows  | `C:\ProgramData\opencode\opencode.json` (see the folder permissions note in `services/site/src/docs/content/enterprise.mdx`) |
+| Platform | Copy it to                                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Linux    | `/etc/rockycode/rockycode.json`                                                                                                |
+| macOS    | `/Library/Application Support/rockycode/rockycode.json`                                                                        |
+| Windows  | `C:\ProgramData\rockycode\rockycode.json` (see the folder permissions note in `services/site/src/docs/content/enterprise.mdx`) |
 
 It allows only providers whose ID starts with `company-`, so a personal `OPENAI_API_KEY` or AWS credentials in someone's
 environment cannot activate a cloud provider. It also blocks `webfetch`, the agent browser, remote pairing, npm
@@ -204,7 +207,7 @@ rockycode setup
 ```
 
 To lock it down for everyone on the machine, copy the policy into place:
-`sudo install -Dm644 /usr/share/rockycode/config-templates/managed-opencode.json /etc/opencode/opencode.json`.
+`sudo install -Dm644 /usr/share/rockycode/config-templates/managed-rockycode.json /etc/rockycode/rockycode.json`.
 Remove the program with `sudo apt remove rockycode`; your settings and chats stay in your home folder.
 
 ## VS Code: RockyCode
@@ -212,7 +215,7 @@ Remove the program with `sudo apt remove rockycode`; your settings and chats sta
 `rockycode-<version>.vsix` from the release is a chat panel for VS Code, in the style of the Claude Code extension:
 streaming answers, `@` file mentions and `/` commands, ask / auto-edit / plan modes, edit and command approvals with
 diffs, rewind and fork, a context meter, chats in editor tabs, and agents generated from a task description into
-`.opencode/agents/`. It starts the installed `rockycode` service and connects to it, so it uses
+`.rockycode/agents/`. It starts the installed `rockycode` service and connects to it, so it uses
 the same endpoints, keys and network guard. Install it with Extensions view > `...` > **Install from VSIX...**; details
 in [`sdks/vscode/README.md`](../../sdks/vscode/README.md).
 
