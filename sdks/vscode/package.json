@@ -2,7 +2,7 @@
   "name": "rockycode",
   "displayName": "RockyCode",
   "description": "AI coding agent for VS Code that runs on your company's own models. No telemetry; connects only to your private network.",
-  "version": "2.4.6",
+  "version": "2.6.1",
   "publisher": "rockycode",
   "private": true,
   "license": "MIT",

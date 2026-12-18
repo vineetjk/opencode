@@ -2,7 +2,7 @@
 # Builds the RockyCode .deb for Ubuntu and Debian from a compiled Linux binary.
 #
 # Usage: sh build-deb.sh <path to rockycode binary> <version> <output folder> [arch]
-#   sh build-deb.sh packages/cli/dist/cli-linux-x64/bin/rockycode 2.4.6-private.7 out amd64
+#   sh build-deb.sh packages/cli/dist/cli-linux-x64/bin/rockycode 2.6.1-private.1 out amd64
 #
 # Installs:
 #   /usr/bin/rockycode                                   the program

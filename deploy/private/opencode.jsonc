@@ -23,7 +23,8 @@
         "headerTimeout": 600000,
       },
       // Optional. Detected models get the context size the server reports (32k if it reports none), tool calling,
-      // and image input when the name looks like a vision model. Override any of that per model here, e.g.:
+      // and image input when the server, the model or endpoint name, or the bundled catalog says so. Override any of
+      // that per model here, e.g.:
       // "models": {
       //   "Qwen3.5-122B-A10B": { "name": "Coder", "limit": { "context": 131072 } },
       //   "some-model": { "capabilities": { "tools": false } },

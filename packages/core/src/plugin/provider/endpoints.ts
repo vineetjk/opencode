@@ -33,6 +33,8 @@ const notChat = /(embed|rerank|whisper|(^|[^a-z])tts([^a-z]|$)|speech|transcri|d
 
 export type Endpoint = {
   readonly id: string
+  /** The provider's `name` in config, such as "Company VLM". */
+  readonly name?: string
   readonly baseURL: string
   readonly apiKey?: string
   /** `settings.apiKeyHeader`: the header the key goes in instead of `Authorization: Bearer`. */
@@ -62,14 +64,25 @@ export const Plugin = define({
     }
 
     yield* ctx.provider.transform((providers) => {
+      const own = new Set(state.endpoints.map((endpoint) => endpoint.id))
+      // What the bundled catalog says about a model the server doesn't describe, read once per transform when needed.
+      let catalog: ReadonlyMap<string, boolean> | undefined
+      const catalogSays = (id: string) => {
+        catalog ??= catalogVision(providers.list().filter((record) => !own.has(record.provider.id)))
+        return catalog.get(catalogKey(id)) ?? false
+      }
       for (const endpoint of state.endpoints) {
+        // An endpoint named for vision ("company-vlm", "Vision") serves image models whatever its models are called.
+        const visionEndpoint =
+          visionName.test(endpoint.id) || (endpoint.name !== undefined && visionName.test(endpoint.name))
         for (const item of state.models.get(endpoint.id) ?? []) {
+          const vision = item.vision || visionEndpoint || catalogSays(item.id)
           // Creates the provider when needed; the config provider plugin then sets its name, package and settings.
           for (const id of endpoint.aliases.get(item.id) ?? [item.id])
             providers.models.update(endpoint.id, id, (model) => {
               model.modelID = Model.ID.make(item.id)
               model.name = item.name ?? item.id
-              model.capabilities = { tools: true, input: item.vision ? ["text", "image"] : ["text"], output: ["text"] }
+              model.capabilities = { tools: true, input: vision ? ["text", "image"] : ["text"], output: ["text"] }
               // Unreported limits fall back to sizes most local deployments can serve, not the 200k catalog default.
               const context = item.context ?? 32_768
               model.limit = { context, output: Math.min(32_000, Math.floor(context / 4)) }
@@ -166,9 +179,11 @@ export function endpoints(entries: readonly Entry[]): readonly Endpoint[] {
     for (const [key, model] of declared.flatMap((item) => Object.entries(item.models ?? {})))
       if (model.modelID && model.modelID !== key)
         aliases.set(model.modelID, [...(aliases.get(model.modelID) ?? []), key])
+    const name = declared.findLast((item) => typeof item.name === "string" && item.name !== "")?.name
     return [
       {
         id,
+        ...(name ? { name } : {}),
         baseURL,
         apiKey: typeof settings?.apiKey === "string" && settings.apiKey ? settings.apiKey : undefined,
         apiKeyHeader:
@@ -209,6 +224,39 @@ export function parse(body: unknown): readonly Discovered[] {
       ]
     })
     .toSorted((a, b) => a.id.localeCompare(b.id))
+}
+
+/**
+ * Whether the bundled model catalog says each model reads images, by `catalogKey`. A model listed by several catalog
+ * providers counts as reading images when most of the entries say so, since some hosts serve a vision model text-only.
+ */
+export function catalogVision(records: readonly { readonly models: ReadonlyMap<string, Model.Info> }[]) {
+  const votes = new Map<string, { image: number; total: number }>()
+  for (const record of records)
+    for (const model of record.models.values()) {
+      if (model.capabilities.input.length === 0) continue
+      const key = catalogKey(String(model.modelID ?? model.id))
+      const vote = votes.get(key) ?? { image: 0, total: 0 }
+      vote.total++
+      if (model.capabilities.input.some((input) => input.startsWith("image"))) vote.image++
+      votes.set(key, vote)
+    }
+  return new Map([...votes].map(([key, vote]) => [key, vote.image * 2 > vote.total] as const))
+}
+
+/**
+ * A model ID as the catalog would list it: lower case, without an `org/` prefix, and without the quantization or
+ * format suffixes servers add (`-FP8`, `-AWQ`, `-GPTQ-Int4`, `-GGUF`, ...).
+ */
+export function catalogKey(id: string) {
+  let key = id.toLowerCase()
+  key = key.slice(key.lastIndexOf("/") + 1)
+  let previous
+  do {
+    previous = key
+    key = key.replace(/[-_.](fp8|fp16|bf16|nvfp4|mxfp4|awq|gguf|mlx|int4|int8|w4a16|w8a8|gptq|dynamic|quantized)$/, "")
+  } while (key !== previous)
+  return key
 }
 
 function record(value: unknown) {

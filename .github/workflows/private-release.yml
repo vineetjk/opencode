@@ -4,15 +4,15 @@ name: private-release
 # a GitHub Release.
 #
 # Start it either way:
-#   - push a tag:   git tag v2.4.6-private.1 && git push origin v2.4.6-private.1
-#   - by hand:      Actions > private-release > Run workflow, and enter a version such as 2.4.6-private.2
+#   - push a tag:   git tag v2.6.1-private.1 && git push origin v2.6.1-private.1
+#   - by hand:      Actions > private-release > Run workflow, and enter a version such as 2.6.1-private.2
 on:
   push:
     tags: ["v*-private*"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, e.g. 2.4.6-private.2 (tagged as v<version>)"
+        description: "Version to release, e.g. 2.6.1-private.2 (tagged as v<version>)"
         required: true
 
 permissions:

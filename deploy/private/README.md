@@ -12,7 +12,7 @@ to opencode.ai or any other outside service, and a network guard inside the app 
 | Area                        | Upstream behaviour                                                                                                                               | This build                                                                                                       |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Telemetry                   | OTLP log and trace export when `OTEL_EXPORTER_OTLP_*` is set                                                                                     | Exporter removed (TypeScript and Rust CLIs). Logs stay in the local log file.                                    |
-| Crash reporting             | Sentry in the web app and desktop app when built with a DSN                                                                                      | Removed. The error page has no Report button.                                                                    |
+| Crash reporting             | Sentry in the web app and desktop app when built with a DSN                                                                                      | Removed. (Upstream has since dropped that web app and desktop app; see below.)                                   |
 | Self-update                 | CLI checks `opencode.ai/update` and installs through npm, Homebrew, WinGet or `curl \| bash`; the desktop app uses an update feed on opencode.ai | Disabled. `rockycode upgrade` explains that updates are off.                                                     |
 | What's New                  | Desktop app downloads `opencode.ai/changelog.json` after an update                                                                               | Never fetched.                                                                                                   |
 | Model catalog               | Refreshed from `models.opencode.ai` every few minutes                                                                                            | Uses the catalog bundled in the binary. Refreshes only from an internal mirror you set in `OPENCODE_MODELS_URL`. |
@@ -64,7 +64,7 @@ The guard runs inside the RockyCode process. These have their own network stack:
 
 - commands the agent runs in the shell tool (`curl`, `git push`, `npm install`, ...), language servers, formatters and
   stdio MCP servers;
-- the desktop app's built-in browser panel.
+- the desktop app (see below).
 
 For a hard guarantee, also block outbound traffic at the network: run RockyCode on machines whose firewall or egress
 proxy only reaches your internal ranges. The policies below stop agents from using the browser and `webfetch`.
@@ -96,12 +96,12 @@ rockycode setup
 Models are discovered automatically from each endpoint's `/models` list and refreshed every five minutes, so you never
 type model names. Each detected model gets:
 
-| Setting      | Value                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Context size | What the server reports (`max_model_len` from vLLM, `context_length`, `n_ctx_train` from llama.cpp, ...), else 32k |
-| Image input  | When the server reports it, or the name looks like a vision model (`VL`, `vision`, `llava`, `pixtral`, ...)        |
-| Tool calling | On. vLLM needs `--enable-auto-tool-choice --tool-call-parser <parser>` for it                                      |
-| Skipped      | Embedding, reranking, speech and image-generation models                                                           |
+| Setting      | Value                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Context size | What the server reports (`max_model_len` from vLLM, `context_length`, `n_ctx_train` from llama.cpp, ...), else 32k     |
+| Image input  | When the server reports it, the model or endpoint name looks like vision (`VL`, `company-vlm`), or the catalog says so |
+| Tool calling | On. vLLM needs `--enable-auto-tool-choice --tool-call-parser <parser>` for it                                          |
+| Skipped      | Embedding, reranking, speech and image-generation models                                                               |
 
 To correct any of that, add the model under `models` in the provider's config entry; your values win:
 
@@ -168,7 +168,7 @@ and for Ubuntu x64, and publishes them as a GitHub Release with the VS Code exte
 | `rockycode-<version>-linux-x64.tar.gz` | ~80 MB  | The Linux program alone, for other distributions.                                                                                                                                                          |
 | `rockycode-<version>.vsix`             | ~150 KB | The RockyCode VS Code extension: a chat panel that uses the installed program. See `sdks/vscode/README.md`.                                                                                                |
 
-In the `.deb` name the version's first `-` becomes `+` (`2.4.6+private.7`), as Debian versions require.
+In the `.deb` name the version's first `-` becomes `+` (`2.6.1+private.1`), as Debian versions require.
 
 The MSI installs to `%LOCALAPPDATA%\Programs\rockycode` and puts the config templates in its `config-templates`
 folder. Neither the MSI nor the `.exe` is code-signed, so Windows SmartScreen asks for confirmation (**More info** >
@@ -179,8 +179,8 @@ folder. Neither the MSI nor the `.exe` is code-signed, so Windows SmartScreen as
 2. Push a tag:
 
    ```bash
-   git tag v2.4.6-private.1
-   git push origin v2.4.6-private.1
+   git tag v2.6.1-private.1
+   git push origin v2.6.1-private.1
    ```
 
    Or run **private-release** from the Actions tab with a version, once the workflow is on the default branch.
@@ -223,7 +223,7 @@ Requires Bun 1.4.4 and access to the npm registry (or your mirror) for `bun inst
 ```bash
 bun install
 # Single binary for this machine. OPENCODE_CHANNEL=private keeps experimental features off.
-OPENCODE_CHANNEL=private OPENCODE_VERSION=2.4.6-private.1 \
+OPENCODE_CHANNEL=private OPENCODE_VERSION=2.6.1-private.1 \
   bun run --cwd packages/cli build --single --skip-web-ui
 ./packages/cli/dist/cli-*/bin/rockycode --version
 ```
@@ -238,5 +238,13 @@ git diff origin/dev...HEAD --stat
 grep -rnE "https://[a-z0-9.-]+\.(ai|com|dev|io|sh|app)" packages/*/src --include=*.ts | grep -v test
 ```
 
-The Sentry packages are still listed in `packages/app/package.json`, `packages/desktop/package.json` and the root
-catalog, but no code imports them. Remove them with `bun remove` when you next refresh the lockfile.
+The Sentry packages are still listed in the root `package.json` catalog, but no code imports them. Remove them when you
+next refresh the lockfile.
+
+## The desktop app
+
+Since 2.6, upstream's desktop app is a new program written in Rust (`packages/desktop`, "OpenCode Rune"); the old
+Electron desktop app and the `packages/app` web app it used are gone, and with them their Sentry, update and What's New
+code. This build does not ship the Rust desktop app: the release workflow builds only the `rockycode` program and the
+VS Code extension. If you ever build the desktop app, note that it has its own updater and download feeds on
+opencode.ai, which the network guard (a TypeScript module) does not cover.
