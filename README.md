@@ -20,6 +20,10 @@ and changes the parts that matter inside a company:
 
 The command is `rockycode` (`rockycode.exe` on Windows).
 
+![RockyCode in the terminal, explaining a Modbus driver on a company model](docs/public/screenshots/tui/session.png)
+
+📖 **Docs:** the full guide is in [`docs/`](docs/), a VitePress site. Run it with `cd docs && npm install && npm run dev`.
+
 ## Install
 
 Download the files from this repository's **Releases** page.
@@ -39,7 +43,8 @@ sudo apt install ./rockycode_<version>_amd64.deb
 
 For other Linux distributions, `rockycode-<version>-linux-x64.tar.gz` is the program on its own.
 
-Then, in a new terminal:
+The installer includes **RockyCode Setup**, a desktop app for your endpoints, keys and settings. Or, in a new
+terminal:
 
 ```bash
 rockycode setup     # add your model endpoints (once)
@@ -49,10 +54,12 @@ rockycode           # start coding
 
 ## Connect your models
 
-`rockycode setup` opens a menu:
+Use the RockyCode Setup app, or run `rockycode setup` for the same steps in the terminal:
+
+<p align="center"><img src="docs/public/screenshots/tui/setup.png" width="520" alt="rockycode setup adding a vision endpoint"></p>
 
 - **Add a model endpoint:** a name (`LLM`, `Vision`, ...), the base URL (`http://10.0.0.21:8000/v1`) and the API key.
-  It checks the endpoint, saves it as the provider `company-<name>`, keeps the key in the credential store rather than
+  It checks the endpoint, saves it as the provider `company-<name>` in `rockycode.json`, keeps the key in the credential store rather than
   in a file, and lists the models it found.
 - If your gateway doesn't take `Authorization: Bearer`, setup tries `api-key`, `x-api-key` and `apikey` and keeps the
   one that works.
@@ -60,15 +67,28 @@ rockycode           # start coding
 - **Choose the default model**, **Show available models**, **Edit** and **Remove** are in the same menu.
 
 Models are read from each endpoint's `/models` list and refreshed every five minutes, with their context size and
-whether they read images. You never type model names, but you can override any of it in `opencode.json`.
+whether they read images. You never type model names, but you can override any of it in `rockycode.json`.
 
 **Screenshots with a text-only model.** Add a vision model (VLM) as a second endpoint. When your chat model can't read
 images, RockyCode has the vision model describe each image and passes the description on. Turn it off or pick the
 model with `experimental.image_describe` in your config.
 
-The full guide, with config examples, is in [deploy/private/README.md](deploy/private/README.md).
+## Using it
+
+Run `rockycode` in a project. Type what you want, `@` to add a file, `/` for commands, **Shift+Tab** to switch
+between the Build and Plan agents, and **Ctrl+P** for everything else.
+
+| Pick a model from your endpoints                           | Every command in one place                                  |
+| ---------------------------------------------------------- | ----------------------------------------------------------- |
+| ![Model list](docs/public/screenshots/tui/models.png)       | ![Command palette](docs/public/screenshots/tui/commands.png) |
+
+The docs cover [the terminal](docs/guide/terminal.md), [your models](docs/guide/models.md) and
+[images with a text-only model](docs/guide/images.md). The administrator's guide, with config examples, is in
+[deploy/private/README.md](deploy/private/README.md).
 
 ## VS Code extension
+
+![RockyCode in VS Code](sdks/vscode/images/screenshots/overview.png)
 
 `rockycode-<version>.vsix` from the same release is a chat panel for VS Code: streaming answers, `@` file mentions,
 `/` commands, ask / auto-edit / plan modes, approvals with diffs, rewind and fork, chat history, and agents you create
@@ -87,7 +107,7 @@ the file. Click the RockyCode icon in the activity bar, or press `Ctrl+Esc`. The
 | Updates                       | Checks opencode.ai and updates itself              | Never. You roll out new versions yourself.                |
 | Model catalog                 | Downloaded from models.opencode.ai                 | The copy built into the program, or your own mirror.      |
 | OpenCode Zen / Go / free tier | Built in, works signed out                         | Not included.                                             |
-| Web search                    | Works without a key, so searches leave the network | Not included.                                             |
+| Web search                    | Works without a key, so searches leave the network | Off. Opt-in web mode through your own SearXNG is coming.  |
 | Outbound connections          | Anywhere                                           | Only this machine, private addresses and hosts you allow. |
 
 The network guard covers the RockyCode program itself. Commands the agent runs in the shell (`git push`,
@@ -95,10 +115,24 @@ The network guard covers the RockyCode program itself. Commands the agent runs i
 outbound traffic at your firewall or proxy.
 
 To enforce settings for everyone on a machine (only `company-*` providers, no web fetch, no plugins or MCP servers
-unless approved), copy `deploy/private/managed-opencode.json` into the system config folder. The guide explains where.
+unless approved), copy `deploy/private/managed-rockycode.json` into the system config folder (`/etc/rockycode`,
+`C:\ProgramData\rockycode`). The [policy page](docs/admin/policy.md) explains it.
 
-Settings stay in OpenCode's folders (`~/.config/opencode`, `.opencode/` in projects, `OPENCODE_*` variables), so
-existing setups keep working.
+Your settings live in `~/.config/rockycode` (`rockycode.json`), projects use `rockycode.json` and `.rockycode/`, and
+environment variables start with `ROCKYCODE_`. RockyCode still reads the old OpenCode names (`~/.config/opencode`,
+`opencode.json`, `.opencode/`, `OPENCODE_*`), so existing setups keep working. See
+[Files and settings](docs/reference/config.md).
+
+## Docs site
+
+`docs/` is a [VitePress](https://vitepress.dev) site with the user and administrator guides. It builds on its own:
+
+```bash
+cd docs
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # static site in docs/.vitepress/dist
+```
 
 ## Build from source
 
