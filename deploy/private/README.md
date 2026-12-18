@@ -96,12 +96,12 @@ rockycode setup
 Models are discovered automatically from each endpoint's `/models` list and refreshed every five minutes, so you never
 type model names. Each detected model gets:
 
-| Setting      | Value                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Context size | What the server reports (`max_model_len` from vLLM, `context_length`, `n_ctx_train` from llama.cpp, ...), else 32k |
-| Image input  | When the server reports it, or the name looks like a vision model (`VL`, `vision`, `llava`, `pixtral`, ...)        |
-| Tool calling | On. vLLM needs `--enable-auto-tool-choice --tool-call-parser <parser>` for it                                      |
-| Skipped      | Embedding, reranking, speech and image-generation models                                                           |
+| Setting      | Value                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Context size | What the server reports (`max_model_len` from vLLM, `context_length`, `n_ctx_train` from llama.cpp, ...), else 32k     |
+| Image input  | When the server reports it, the model or endpoint name looks like vision (`VL`, `company-vlm`), or the catalog says so |
+| Tool calling | On. vLLM needs `--enable-auto-tool-choice --tool-call-parser <parser>` for it                                          |
+| Skipped      | Embedding, reranking, speech and image-generation models                                                               |
 
 To correct any of that, add the model under `models` in the provider's config entry; your values win:
 

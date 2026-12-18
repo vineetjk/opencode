@@ -86,3 +86,35 @@ describe("endpoints", () => {
     expect(endpoint?.apiKeyHeader).toBe("api-key")
   })
 })
+
+describe("vision from the catalog", () => {
+  test("matches server model IDs to catalog entries without org prefix or quantization suffix", () => {
+    expect(EndpointDiscovery.catalogKey("Qwen/Qwen3.5-122B-A10B-FP8")).toBe("qwen3.5-122b-a10b")
+    expect(EndpointDiscovery.catalogKey("Qwen3-VL-32B-Instruct-AWQ")).toBe("qwen3-vl-32b-instruct")
+    expect(EndpointDiscovery.catalogKey("some-model-GPTQ-Int4")).toBe("some-model")
+    expect(EndpointDiscovery.catalogKey("plain")).toBe("plain")
+  })
+
+  test("counts a model as reading images when most catalog entries say so", () => {
+    const model = (id: string, input: string[]) => ({ modelID: id, id, capabilities: { input } })
+    const records = [
+      { models: new Map([["a", model("qwen/qwen3.5-122b-a10b", ["text", "image/png"])]]) },
+      { models: new Map([["b", model("qwen3.5-122b-a10b", ["text", "image/jpeg"])]]) },
+      { models: new Map([["c", model("qwen/qwen3.5-122b-a10b", ["text"])]]) },
+      { models: new Map([["d", model("text-only-1", ["text"])]]) },
+    ] as unknown as Parameters<typeof EndpointDiscovery.catalogVision>[0]
+    const votes = EndpointDiscovery.catalogVision(records)
+    expect(votes.get("qwen3.5-122b-a10b")).toBe(true)
+    expect(votes.get("text-only-1")).toBe(false)
+    expect(votes.get("unknown")).toBeUndefined()
+  })
+
+  test("keeps the provider's configured name, which can mark a vision endpoint", () => {
+    const [endpoint] = EndpointDiscovery.endpoints([
+      document({
+        "company-images": { name: "Vision", package: compatible, settings: { baseURL: "http://10.0.0.22:8000/v1" } },
+      }),
+    ])
+    expect(endpoint?.name).toBe("Vision")
+  })
+})
