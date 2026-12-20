@@ -95,7 +95,7 @@ jobs:
           name="rockycode-${version}-${{ matrix.target }}"
           mkdir -p "out/$name"
           cp packages/cli/dist/cli-${{ matrix.target }}/bin/rockycode.exe setup-app/rockycode-setup.exe "out/$name/"
-          cp deploy/private/opencode.jsonc deploy/private/managed-opencode.json deploy/private/README.md \
+          cp deploy/private/rockycode.jsonc deploy/private/managed-rockycode.json deploy/private/README.md \
             deploy/private/windows/install.ps1 "out/$name/"
           (cd out && zip -qr "$name.zip" "$name")
           # The executable on its own, for people who only want the .exe.
@@ -153,7 +153,7 @@ jobs:
           # The program alone, for other distributions.
           name="rockycode-${version}-linux-x64"
           mkdir -p "out/$name"
-          cp "$binary" "$setup_app" deploy/private/opencode.jsonc deploy/private/managed-opencode.json deploy/private/README.md \
+          cp "$binary" "$setup_app" deploy/private/rockycode.jsonc deploy/private/managed-rockycode.json deploy/private/README.md \
             "out/$name/"
           tar -C out -czf "out/$name.tar.gz" "$name"
       - name: Check the package installs and runs

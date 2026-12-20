@@ -311,7 +311,11 @@ const remove = Effect.fn("cli.setup.remove")(function* (
 
 /** Offers to add a public host to the network allowlist, since this build blocks it otherwise. */
 const allowHost = Effect.fn("cli.setup.allow")(function* (host: string) {
-  const allowed = [...Egress.patterns(), ...Egress.readFile(Egress.systemFile()), ...Egress.readFile(Egress.userFile())]
+  const allowed = [
+    ...Egress.patterns(),
+    ...Egress.systemFiles().flatMap(Egress.readFile),
+    ...Egress.readFile(Egress.userFile()),
+  ]
   if (Egress.allowed(host, allowed)) return
   const yes = yield* prompt<boolean>(() =>
     confirm({

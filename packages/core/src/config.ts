@@ -14,6 +14,7 @@ import { Bus } from "./bus.js"
 import { Watcher } from "./filesystem/watcher.js"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
+import { Brand } from "@opencode/util/brand"
 import { Location } from "./location.js"
 import { AbsolutePath } from "./schema.js"
 import { ConfigVariable } from "./config/variable.js"
@@ -302,7 +303,11 @@ export const layer = (options?: Options) =>
       })
 
       const loadRegistry = Effect.fn("Config.loadRegistry")(function* (references: Set<string>) {
-        const value = yield* Effect.tryPromise({ try: () => ConfigHost.registryConfig(), catch: String }).pipe(
+        // The RockyCode key first; upstream's key only when the RockyCode key has no value.
+        const read = async () =>
+          (await ConfigHost.registryConfig(ConfigDiscovery.registryKey)) ??
+          (await ConfigHost.registryConfig(ConfigDiscovery.legacyRegistryKey))
+        const value = yield* Effect.tryPromise({ try: read, catch: String }).pipe(
           Effect.catch((error) =>
             Effect.logWarning("failed to read managed registry config", {
               source: ConfigDiscovery.registryKey,
@@ -364,6 +369,10 @@ export const layer = (options?: Options) =>
         // Policies evaluate in reverse load order, so managed policies split
         // off and load first to keep final file-based authority.
         const managed = [
+          // The older `opencode` system folder loads first, so the `rockycode` one overrides it.
+          ...(sources.legacySystem?.present
+            ? yield* loadDirectory(sources.legacySystem.path, references).pipe(Effect.orDie)
+            : []),
           ...(sources.system?.present ? yield* loadDirectory(sources.system.path, references).pipe(Effect.orDie) : []),
           ...(sources.preferences ? yield* loadPreferences(sources.preferences, references).pipe(Effect.orDie) : []),
           ...(sources.registry ? yield* loadRegistry(references).pipe(Effect.orDie) : []),
@@ -560,7 +569,7 @@ export const layer = (options?: Options) =>
           const directory = initial.global ?? AbsolutePath.make(globalService.config)
           const candidates = ConfigDiscovery.names.map((name) => path.join(directory, name))
           const filepath =
-            (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "opencode.jsonc")
+            (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, `${Brand.folder}.jsonc`)
           const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
           const updated = yield* Effect.try({
             try: () => applyPatch(text, patch),

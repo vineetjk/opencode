@@ -1,15 +1,23 @@
 import path from "node:path"
 import { stat } from "node:fs/promises"
 
+// `.opencode` then `.rockycode` in each folder, so `.rockycode` loads later and wins.
+const projectFolders = [".opencode", ".rockycode"]
+
 export function configDirectories(config: string, cwd: string) {
-  return [...new Set([config, ...ancestors(cwd).map((directory) => path.join(directory, ".opencode"))])]
+  return [
+    ...new Set([
+      config,
+      ...ancestors(cwd).flatMap((directory) => projectFolders.map((name) => path.join(directory, name))),
+    ]),
+  ]
 }
 
 export function projectConfigDirectories(project: string, cwd: string) {
   const directories = ancestors(cwd)
   return directories
     .slice(directories.indexOf(path.resolve(project)))
-    .map((directory) => path.join(directory, ".opencode"))
+    .flatMap((directory) => projectFolders.map((name) => path.join(directory, name)))
 }
 
 export async function localProjectDirectory(cwd: string) {

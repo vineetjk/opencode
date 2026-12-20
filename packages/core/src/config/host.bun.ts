@@ -24,13 +24,13 @@ function readWindowsDirectory() {
 }
 
 /**
- * The `Config` string of `HKLM\SOFTWARE\Policies\opencode` in the 64-bit registry view, or undefined when it isn't
+ * The `Config` string of a policy key (`HKLM\SOFTWARE\Policies\rockycode`) in the 64-bit registry view, or undefined when it isn't
  * set. advapi32 is a KnownDLL, so it always loads from System32.
  */
 let advapi32: ReturnType<typeof openAdvapi32> | undefined
-export async function registryConfig() {
+export async function registryConfig(fullKey = "HKLM\\SOFTWARE\\Policies\\opencode") {
   advapi32 ??= openAdvapi32()
-  const key = Buffer.from("SOFTWARE\\Policies\\opencode\0", "utf16le")
+  const key = Buffer.from(`${fullKey.replace(/^HKLM\\/, "")}\0`, "utf16le")
   const value = Buffer.from("Config\0", "utf16le")
   const flags = RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY
   const size = new Uint32Array(1)
