@@ -19,8 +19,20 @@ pub const FIELD: Color32 = Color32::from_rgb(0x16, 0x19, 0x1f);
 pub const BORDER: Color32 = Color32::from_rgb(0x2d, 0x32, 0x3e);
 pub const TEXT: Color32 = Color32::from_rgb(0xe7, 0xe9, 0xef);
 pub const MUTED: Color32 = Color32::from_rgb(0x98, 0x9f, 0xb0);
-pub const ACCENT: Color32 = Color32::from_rgb(0xf0, 0x8a, 0x3c);
-pub const ACCENT_DARK: Color32 = Color32::from_rgb(0x3a, 0x26, 0x18);
+// RockyCode's blue, the same as the VS Code extension and the logo: a cyan to blue to indigo gradient.
+pub const GRADIENT: [Color32; 3] = [
+    Color32::from_rgb(0x22, 0xc1, 0xee),
+    Color32::from_rgb(0x3b, 0x82, 0xf6),
+    Color32::from_rgb(0x4f, 0x46, 0xe5),
+];
+/// Solid fills in the accent (badges, the current wizard step).
+pub const ACCENT: Color32 = Color32::from_rgb(0x3b, 0x82, 0xf6);
+/// Accent text on the dark background: lighter, so it stays readable.
+pub const ACCENT_TEXT: Color32 = Color32::from_rgb(0x60, 0xa5, 0xfa);
+pub const ACCENT_DARK: Color32 = Color32::from_rgb(0x1b, 0x2a, 0x4a);
+/// Text on an accent fill.
+pub const ON_ACCENT: Color32 = Color32::WHITE;
+const ICON: &[u8] = include_bytes!("../assets/icon-256.png");
 pub const GOOD: Color32 = Color32::from_rgb(0x4c, 0xc3, 0x8a);
 pub const WARN: Color32 = Color32::from_rgb(0xe5, 0xb4, 0x43);
 pub const BAD: Color32 = Color32::from_rgb(0xef, 0x64, 0x61);
@@ -53,7 +65,7 @@ pub fn apply_theme(ctx: &egui::Context) {
         v.extreme_bg_color = FIELD;
         v.faint_bg_color = CARD;
         v.override_text_color = Some(TEXT);
-        v.hyperlink_color = ACCENT;
+        v.hyperlink_color = ACCENT_TEXT;
         v.selection.bg_fill = ACCENT_DARK;
         v.selection.stroke = Stroke::new(1.0, ACCENT);
         v.window_corner_radius = CornerRadius::same(10);
@@ -91,19 +103,85 @@ fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         .inner
 }
 
+/// The main button: white text on the brand gradient, or a flat slate blue while it can't be pressed.
 fn primary(ui: &mut Ui, text: &str, enabled: bool) -> egui::Response {
+    let behind = ui.painter().add(egui::Shape::Noop);
     let button = egui::Button::new(
         RichText::new(text)
-            .color(Color32::from_rgb(0x1b, 0x12, 0x0a))
+            .color(if enabled { ON_ACCENT } else { MUTED })
             .strong(),
     )
-    .fill(if enabled {
-        ACCENT
-    } else {
-        Color32::from_rgb(0x5a, 0x45, 0x35)
-    })
+    .fill(Color32::TRANSPARENT)
     .stroke(Stroke::NONE);
-    ui.add_enabled(enabled, button)
+    let response = ui.add_enabled(enabled, button);
+    let radius = ui.style().visuals.widgets.inactive.corner_radius;
+    let shape = if enabled {
+        let fill = gradient_rect(ui.ctx(), response.rect, radius);
+        if response.hovered() {
+            // A light veil over the gradient while the pointer is on it.
+            let veil = Color32::from_white_alpha(28);
+            egui::Shape::Vec(vec![
+                fill,
+                egui::Shape::rect_filled(response.rect, radius, veil),
+            ])
+        } else {
+            fill
+        }
+    } else {
+        egui::Shape::rect_filled(response.rect, radius, Color32::from_rgb(0x2b, 0x35, 0x4a))
+    };
+    ui.painter().set(behind, shape);
+    response
+}
+
+/// A rounded rectangle filled left to right with the brand gradient.
+fn gradient_rect(ctx: &egui::Context, rect: egui::Rect, radius: CornerRadius) -> egui::Shape {
+    let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+    egui::epaint::RectShape::filled(rect, radius, Color32::WHITE)
+        .with_texture(gradient_texture(ctx).id(), whole)
+        .into()
+}
+
+fn gradient_texture(ctx: &egui::Context) -> egui::TextureHandle {
+    cached_texture(ctx, "rockycode-gradient", || {
+        let width = 256;
+        let pixels = (0..width)
+            .map(|x| {
+                let t = x as f32 / (width - 1) as f32;
+                let (a, b, t) = if t < 0.5 {
+                    (GRADIENT[0], GRADIENT[1], t * 2.0)
+                } else {
+                    (GRADIENT[1], GRADIENT[2], (t - 0.5) * 2.0)
+                };
+                a.lerp_to_gamma(b, t)
+            })
+            .collect();
+        egui::ColorImage::new([width, 1], pixels)
+    })
+}
+
+fn icon_texture(ctx: &egui::Context) -> egui::TextureHandle {
+    cached_texture(ctx, "rockycode-icon", || {
+        let image = image::load_from_memory(ICON)
+            .map(|image| image.to_rgba8())
+            .unwrap_or_default();
+        let size = [image.width() as usize, image.height() as usize];
+        egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw())
+    })
+}
+
+fn cached_texture(
+    ctx: &egui::Context,
+    name: &str,
+    make: impl FnOnce() -> egui::ColorImage,
+) -> egui::TextureHandle {
+    let id = egui::Id::unique(name);
+    if let Some(texture) = ctx.data(|data| data.get_temp::<egui::TextureHandle>(id)) {
+        return texture;
+    }
+    let texture = ctx.load_texture(name, make(), egui::TextureOptions::LINEAR);
+    ctx.data_mut(|data| data.insert_temp(id, texture.clone()));
+    texture
 }
 
 fn button(ui: &mut Ui, text: &str) -> egui::Response {
@@ -181,28 +259,10 @@ fn mono(path: impl AsRef<std::path::Path>) -> RichText {
         .color(TEXT)
 }
 
+/// The RockyCode logo, the same picture as the app icon and the VS Code extension.
 fn logo(ui: &mut Ui, size: f32) {
-    let (rect, _) = ui.allocate_exact_size(vec2(size, size), egui::Sense::hover());
-    let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::same((size * 0.24) as u8), ACCENT);
-    // A peak, for "Rocky".
-    let p = |x: f32, y: f32| rect.min + vec2(rect.width() * x, rect.height() * y);
-    painter.add(egui::Shape::convex_polygon(
-        vec![
-            p(0.18, 0.76),
-            p(0.44, 0.30),
-            p(0.58, 0.52),
-            p(0.66, 0.42),
-            p(0.84, 0.76),
-        ],
-        Color32::from_rgb(0x1b, 0x12, 0x0a),
-        Stroke::NONE,
-    ));
-    painter.add(egui::Shape::convex_polygon(
-        vec![p(0.44, 0.30), p(0.52, 0.44), p(0.47, 0.42), p(0.40, 0.37)],
-        Color32::WHITE,
-        Stroke::NONE,
-    ));
+    let texture = icon_texture(ui.ctx());
+    ui.add(egui::Image::new((texture.id(), vec2(size, size))));
 }
 
 // ---- the window ----
@@ -215,7 +275,14 @@ pub fn draw(app: &mut App, ui: &mut Ui) {
                 .fill(PANEL)
                 .inner_margin(Margin::symmetric(20, 12)),
         )
-        .show(ui, |ui| header(app, ui));
+        .show(ui, |ui| {
+            // A thin strip of the brand gradient along the top of the window, as in the VS Code panel.
+            let top = ui.max_rect().expand2(vec2(20.0, 12.0));
+            let strip = egui::Rect::from_min_size(top.min, vec2(top.width(), 3.0));
+            let shape = gradient_rect(ui.ctx(), strip, CornerRadius::ZERO);
+            ui.painter().add(shape);
+            header(app, ui)
+        });
     egui::Panel::bottom("footer")
         .frame(
             egui::Frame::new()
@@ -316,11 +383,7 @@ fn nav(app: &mut App, ui: &mut Ui) {
                             egui::Align2::CENTER_CENTER,
                             (index + 1).to_string(),
                             egui::FontId::proportional(12.5),
-                            if index == current {
-                                Color32::from_rgb(0x1b, 0x12, 0x0a)
-                            } else {
-                                MUTED
-                            },
+                            if index == current { ON_ACCENT } else { MUTED },
                         );
                     }
                     let label = RichText::new(page.title()).color(text);
@@ -538,7 +601,7 @@ fn welcome(app: &mut App, ui: &mut Ui) {
 
 fn key_badge(app: &App, ui: &mut Ui, id: &str) {
     match (app.keys.get(id), app.key_source(id)) {
-        (Some(KeyEdit::Set(_)), _) => badge(ui, "New key, saved on Save", ACCENT),
+        (Some(KeyEdit::Set(_)), _) => badge(ui, "New key, saved on Save", ACCENT_TEXT),
         (Some(KeyEdit::Remove), _) => badge(ui, "Key removed on Save", WARN),
         (None, Some(KeySource::Stored)) => badge(ui, "Key saved", GOOD),
         (None, Some(KeySource::Environment)) => badge(ui, "Key from environment", GOOD),
@@ -630,7 +693,7 @@ fn endpoints_page(app: &mut App, ui: &mut Ui) {
                         } else {
                             model.id.clone()
                         };
-                        badge(ui, &label, if model.image { ACCENT } else { TEXT });
+                        badge(ui, &label, if model.image { ACCENT_TEXT } else { TEXT });
                     }
                 });
             }
@@ -774,7 +837,7 @@ fn endpoint_form(app: &mut App, ui: &mut Ui) {
                     badge(
                         ui,
                         &format!("{}{context}{image}", model.id),
-                        if model.vision { ACCENT } else { TEXT },
+                        if model.vision { ACCENT_TEXT } else { TEXT },
                     );
                 }
             });
@@ -1648,7 +1711,7 @@ fn finish_page(app: &mut App, ui: &mut Ui) {
                 RichText::new(paths::CLI)
                     .monospace()
                     .size(16.0)
-                    .color(ACCENT),
+                    .color(ACCENT_TEXT),
             );
             muted(
                 ui,
