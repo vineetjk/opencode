@@ -1,9 +1,5 @@
 # Web mode
 
-::: warning Coming soon
-Web mode is built and waiting to be merged. This page describes how it will work once it is part of a release.
-:::
-
 Web mode lets agents look things up when accuracy matters: a library's current API, a datasheet, an error message. It
 is **off by default**. While it is off, the `websearch` tool is hidden and no search goes anywhere.
 

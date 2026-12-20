@@ -1,7 +1,8 @@
 import { confirm, intro, log, note, outro, password, select, spinner, text } from "@clack/prompts"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { EOL } from "node:os"
 import path from "node:path"
-import { Effect, Schedule } from "effect"
+import { Effect, Option, Schedule } from "effect"
 import { applyEdits, modify, parse } from "jsonc-parser"
 import type { OpenCodeClient } from "@opencode/client"
 import { Egress } from "@opencode/util/egress"
@@ -10,7 +11,8 @@ import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { handlePromptErrors, prompt, requireInteractive } from "../../ui/prompt"
 import { errorMessage } from "../../util/error"
-import { createClient, location, request } from "./auth/shared"
+import { createClient, loadIntegrations, location, request } from "./auth/shared"
+import { readStdin } from "../../util/io"
 import { resolveConfigPath } from "./mcp/add"
 
 // The package of every endpoint this menu manages: any server with an OpenAI-style /v1 API.
@@ -27,8 +29,82 @@ type Endpoint = {
 
 export default Runtime.handler(
   Commands.commands.setup,
-  Effect.fn("cli.setup")(() => run().pipe(handlePromptErrors)),
+  Effect.fn("cli.setup")((input) => {
+    const key = Option.getOrUndefined(input.key)
+    const removeKey = Option.getOrUndefined(input.removeKey)
+    if (key !== undefined) return script(storeKey(key))
+    if (removeKey !== undefined) return script(dropKey(removeKey))
+    if (input.list) return script(listAll())
+    return run().pipe(handlePromptErrors)
+  }),
 )
+
+/** Runs one of the non-interactive actions the RockyCode Setup app uses: errors go to stderr with exit code 1. */
+const script = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.asVoid,
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        process.stderr.write(errorMessage(error) + EOL)
+        process.exitCode = 1
+      }),
+    ),
+  )
+
+/** Saves the key on standard input for an endpoint already in the config, replacing the one saved before. */
+const storeKey = Effect.fn("cli.setup.store-key")(function* (id: string) {
+  if (process.stdin.isTTY) return yield* Effect.fail(new Error("Pass the API key on standard input"))
+  const key = (yield* request(() => readStdin())).trim()
+  if (!key) return yield* Effect.fail(new Error("No API key on standard input"))
+  const client = yield* createClient()
+  yield* reload(client)
+  yield* saveKey(client, id, key).pipe(
+    Effect.mapError(() => new Error(`${id} is not in the configuration RockyCode has loaded`)),
+  )
+  process.stdout.write(`Saved the API key for ${id}` + EOL)
+})
+
+const dropKey = Effect.fn("cli.setup.drop-key")(function* (id: string) {
+  const client = yield* createClient()
+  const integrations = yield* request((signal) => client.integration.list({ location }, { signal }))
+  const credentials =
+    integrations.data
+      .find((integration) => integration.id === id)
+      ?.connections.flatMap((connection) => (connection.type === "credential" ? [connection.id] : [])) ?? []
+  yield* Effect.forEach(credentials, (credentialID) =>
+    request((signal) => client.credential.remove({ credentialID }, { signal })),
+  )
+  yield* reload(client)
+  process.stdout.write(`Removed ${credentials.length} saved key(s) for ${id}` + EOL)
+})
+
+/** The models RockyCode can use and where each integration's key comes from, without any secret. */
+const listAll = Effect.fn("cli.setup.list")(function* () {
+  const client = yield* createClient()
+  yield* reload(client)
+  const integrations = yield* loadIntegrations(client)
+  const models = (yield* request((signal) => client.model.list({ location }, { signal }))).data
+  const keys = Object.fromEntries(
+    integrations.flatMap((integration) => {
+      if (integration.connections.some((connection) => connection.type === "credential"))
+        return [[integration.id, "stored"]]
+      if (integration.connections.length > 0) return [[integration.id, "environment"]]
+      return []
+    }),
+  )
+  process.stdout.write(
+    JSON.stringify({
+      models: models.map((model) => ({
+        providerID: model.providerID,
+        id: model.id,
+        name: model.name,
+        context: model.limit.context,
+        image: model.capabilities.input.includes("image"),
+      })),
+      keys,
+    }) + EOL,
+  )
+})
 
 const run = Effect.fn("cli.setup.run")(function* () {
   yield* requireInteractive("rockycode setup needs an interactive terminal")
@@ -235,7 +311,11 @@ const remove = Effect.fn("cli.setup.remove")(function* (
 
 /** Offers to add a public host to the network allowlist, since this build blocks it otherwise. */
 const allowHost = Effect.fn("cli.setup.allow")(function* (host: string) {
-  const allowed = [...Egress.patterns(), ...Egress.readFile(Egress.systemFile()), ...Egress.readFile(Egress.userFile())]
+  const allowed = [
+    ...Egress.patterns(),
+    ...Egress.systemFiles().flatMap(Egress.readFile),
+    ...Egress.readFile(Egress.userFile()),
+  ]
   if (Egress.allowed(host, allowed)) return
   const yes = yield* prompt<boolean>(() =>
     confirm({

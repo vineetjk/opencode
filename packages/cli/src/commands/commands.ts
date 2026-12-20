@@ -353,6 +353,21 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
     Spec.make("setup", {
       description: "Add, edit or remove your company model endpoints in an interactive menu",
       globalFlags: ServerFlags,
+      // For the RockyCode Setup app and scripts: no menu, no terminal needed.
+      params: {
+        key: Flag.String("key").pipe(
+          Flag.withDescription("Save the API key of this endpoint, read from standard input"),
+          Flag.optional,
+        ),
+        removeKey: Flag.String("remove-key").pipe(
+          Flag.withDescription("Remove the saved API key of this endpoint"),
+          Flag.optional,
+        ),
+        list: Flag.Boolean("list").pipe(
+          Flag.withDescription("Print the available models and which integrations have a key, as JSON"),
+          Flag.withDefault(false),
+        ),
+      },
     }),
     Spec.make("stats", {
       description: "Show shareable usage statistics",

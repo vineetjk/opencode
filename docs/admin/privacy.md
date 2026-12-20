@@ -7,7 +7,7 @@
 | What's New                    | Downloads a changelog after an update              | Never fetched.                                            |
 | Model catalog                 | Downloaded from models.opencode.ai                 | The copy built into the program, or your own mirror.      |
 | OpenCode Zen / Go / free tier | Built in, works signed out                         | Not included.                                             |
-| Web search                    | Works without a key, so searches leave the network | Off. Opt-in [web mode](/guide/web-mode) is coming.        |
+| Web search                    | Works without a key, so searches leave the network | Off. Opt-in [web mode](/guide/web-mode) uses your own SearXNG. |
 | Machines over Iroh            | Uses public relay and discovery servers            | Never started. Machines connect over WebSockets only.     |
 | Outbound connections          | Anywhere                                           | Only this machine, private addresses and hosts you allow. |
 

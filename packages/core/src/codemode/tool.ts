@@ -373,7 +373,7 @@ const RUN_STATE_FORMAT = "run-state/1"
 
 const lost = (runID: string) =>
   new ToolError({
-    message: `Script ${runID} was lost: its saved state is gone or can't be resumed by this OpenCode build.`,
+    message: `Script ${runID} was lost: its saved state is gone or can't be resumed by this RockyCode build.`,
   })
 
 /** A saved run this build can resume. */

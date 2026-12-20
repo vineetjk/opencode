@@ -119,12 +119,17 @@ the file. Click the RockyCode icon in the activity bar, or press `Ctrl+Esc`. The
 | Updates                       | Checks opencode.ai and updates itself              | Never. You roll out new versions yourself.                |
 | Model catalog                 | Downloaded from models.opencode.ai                 | The copy built into the program, or your own mirror.      |
 | OpenCode Zen / Go / free tier | Built in, works signed out                         | Not included.                                             |
-| Web search                    | Works without a key, so searches leave the network | Off. Opt-in web mode through your own SearXNG is coming.  |
+| Web search                    | Works without a key, so searches leave the network | Off. Opt-in web mode searches through your own SearXNG.   |
 | Outbound connections          | Anywhere                                           | Only this machine, private addresses and hosts you allow. |
 
 The network guard covers the RockyCode program itself. Commands the agent runs in the shell (`git push`,
 `npm install`, ...), language servers and MCP servers have their own network access, so for a hard guarantee also limit
 outbound traffic at your firewall or proxy.
+
+**Web mode** lets agents search the web and read sites you approve, when an answer needs current information. It is
+off by default. Turn it on with `"web": { "enabled": true, "searxng": "http://<your-searxng>:8080" }` in your config,
+and list the sites agents may read in `web-allow.txt` beside `egress-allow.txt`. Searches go only to a SearXNG instance
+you host, never to a search API or an outside AI service. See [Web mode](docs/guide/web-mode.md).
 
 To enforce settings for everyone on a machine (only `company-*` providers, no web fetch, no plugins or MCP servers
 unless approved), copy `deploy/private/managed-rockycode.json` into the system config folder (`/etc/rockycode`,

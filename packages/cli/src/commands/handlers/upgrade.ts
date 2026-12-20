@@ -17,7 +17,7 @@ export default Runtime.handler(
       if (!method)
         return yield* Effect.fail(
           (yield* updater.managed(Option.getOrUndefined(input.target))) ??
-            new Error("Could not detect the installation method. Pass --method to choose how to upgrade OpenCode."),
+            new Error("Could not detect the installation method. Pass --method to choose how to upgrade RockyCode."),
         )
 
       log.info(`Using method: ${method}`)
