@@ -7,6 +7,7 @@ import { Global } from "@opencode/util/global"
 import { Effect } from "effect"
 import path from "path"
 import { Permission } from "../permission.js"
+import { Brand } from "@opencode/util/brand"
 
 const plan = Agent.ID.make("plan")
 
@@ -23,7 +24,10 @@ export const Plugin = define({
   id: "opencode.plan",
   effect: Effect.fn(function* (ctx) {
     const global = yield* Global.Service
-    const directory = path.join(global.home, ".opencode", "plan")
+    const directory = Brand.pick(
+      path.join(global.home, `.${Brand.folder}`, "plan"),
+      path.join(global.home, `.${Brand.legacy}`, "plan"),
+    )
     yield* ctx.agent.transform((editor) => {
       editor.update(plan, (item) => {
         item.name = Agent.Name.make("Plan")

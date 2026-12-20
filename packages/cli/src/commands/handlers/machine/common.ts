@@ -106,13 +106,13 @@ export function formatMachineDetails(status: MachineStatus) {
   if (reason.type === "protocol-error")
     return "worker sent a first message this server can't read; update opencode-worker on that machine"
   const update =
-    reason.worker < reason.server ? "update opencode-worker on that machine" : "update OpenCode on this server"
+    reason.worker < reason.server ? "update opencode-worker on that machine" : "update RockyCode on this server"
   return `worker speaks protocol ${reason.worker}, this server needs ${reason.server}; ${update}`
 }
 
 export function formatMachineError(error: unknown, name?: string) {
   if (isForbiddenError(error)) {
-    return "Machines are experimental and disabled on this server. Turn them on with OPENCODE_FLAGS=machines or experimental.machines: true in your config."
+    return "Machines are experimental and disabled on this server. Turn them on with ROCKYCODE_FLAGS=machines or experimental.machines: true in your config."
   }
   if (isInvalidRequestError(error) && error.kind === "invalid_name") {
     const label = name === undefined ? "That name" : JSON.stringify(name)

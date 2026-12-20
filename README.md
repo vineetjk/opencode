@@ -60,7 +60,7 @@ rockycode           # start coding
 - **Choose the default model**, **Show available models**, **Edit** and **Remove** are in the same menu.
 
 Models are read from each endpoint's `/models` list and refreshed every five minutes, with their context size and
-whether they read images. You never type model names, but you can override any of it in `opencode.json`.
+whether they read images. You never type model names, but you can override any of it in `rockycode.json`.
 
 **Screenshots with a text-only model.** Add a vision model (VLM) as a second endpoint. When your chat model can't read
 images, RockyCode has the vision model describe each image and passes the description on. Turn it off or pick the
@@ -101,10 +101,11 @@ you host, never to a search API or an outside AI service. Setup is in the
 [guide](deploy/private/README.md#web-mode).
 
 To enforce settings for everyone on a machine (only `company-*` providers, no web fetch, no plugins or MCP servers
-unless approved), copy `deploy/private/managed-opencode.json` into the system config folder. The guide explains where.
+unless approved), copy `deploy/private/managed-rockycode.json` into the system config folder. The guide explains where.
 
-Settings stay in OpenCode's folders (`~/.config/opencode`, `.opencode/` in projects, `OPENCODE_*` variables), so
-existing setups keep working.
+Settings live in `~/.config/rockycode`, `.rockycode/` in projects, `rockycode.json` and `ROCKYCODE_*` variables. Older
+OpenCode settings (`~/.config/opencode`, `.opencode/`, `opencode.json`, `OPENCODE_*`) are still read, so existing setups
+keep working.
 
 ## Build from source
 

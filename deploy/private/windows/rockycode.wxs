@@ -4,7 +4,8 @@
 
     wixl -a x64 -D Version=2.4.6.1 -D SourceDir=<folder with rockycode.exe and the templates> -o rockycode.msi rockycode.wxs
 
-  Installs to %LOCALAPPDATA%\Programs\rockycode without administrator rights. wixl has no <Environment> element, so
+  Installs to %LOCALAPPDATA%\Programs\rockycode without administrator rights, with RockyCode Setup (the settings
+  window) in the Start menu. wixl has no <Environment> element, so
   windows/msi-path.sh adds the user PATH entry to the built MSI. Installing a newer version replaces the older one.
   The UpgradeCode must never change: it is what lets this MSI replace an older install, including one from when
   the program was still called OpenCode (it removes that one and its PATH entry).
@@ -26,6 +27,7 @@
           </Directory>
         </Directory>
       </Directory>
+      <Directory Id="ProgramMenuFolder" />
     </Directory>
 
     <DirectoryRef Id="INSTALLDIR">
@@ -38,12 +40,28 @@
       </Component>
     </DirectoryRef>
 
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="SetupApp" Guid="*">
+        <RegistryValue Root="HKCU" Key="Software\RockyCode" Name="SetupApp" Type="integer" Value="1" KeyPath="yes" />
+        <File Id="SetupExe" Name="rockycode-setup.exe" Source="$(var.SourceDir)/rockycode-setup.exe" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="SetupShortcut" Guid="*">
+        <RegistryValue Root="HKCU" Key="Software\RockyCode" Name="SetupShortcut" Type="integer" Value="1"
+          KeyPath="yes" />
+        <Shortcut Id="SetupStartMenu" Name="RockyCode Setup" Description="Set up RockyCode and change its settings"
+          Target="[INSTALLDIR]rockycode-setup.exe" WorkingDirectory="INSTALLDIR" />
+      </Component>
+    </DirectoryRef>
+
     <DirectoryRef Id="TemplatesDir">
       <Component Id="Templates" Guid="*">
         <RegistryValue Root="HKCU" Key="Software\RockyCode" Name="Templates" Type="integer" Value="1"
           KeyPath="yes" />
-        <File Id="ConfigTemplate" Name="opencode.jsonc" Source="$(var.SourceDir)/opencode.jsonc" />
-        <File Id="ManagedTemplate" Name="managed-opencode.json" Source="$(var.SourceDir)/managed-opencode.json" />
+        <File Id="ConfigTemplate" Name="rockycode.jsonc" Source="$(var.SourceDir)/rockycode.jsonc" />
+        <File Id="ManagedTemplate" Name="managed-rockycode.json" Source="$(var.SourceDir)/managed-rockycode.json" />
         <File Id="Guide" Name="README.md" Source="$(var.SourceDir)/README.md" />
         <RemoveFolder Id="RemoveTemplatesDir" On="uninstall" />
       </Component>
@@ -51,6 +69,8 @@
 
     <Feature Id="Main" Title="RockyCode" Level="1">
       <ComponentRef Id="Executable" />
+      <ComponentRef Id="SetupApp" />
+      <ComponentRef Id="SetupShortcut" />
       <ComponentRef Id="Templates" />
     </Feature>
   </Product>

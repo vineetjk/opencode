@@ -1,7 +1,7 @@
 name: private-release
 
-# Builds RockyCode (the private OpenCode build) for Windows and Ubuntu, and the VS Code extension, and publishes them as
-# a GitHub Release.
+# Builds RockyCode (the private OpenCode build) for Windows and Ubuntu, with RockyCode Setup (the setup and settings
+# window, packages/rockycode-setup), and the VS Code extension, and publishes them as a GitHub Release.
 #
 # Start it either way:
 #   - push a tag:   git tag v2.6.1-private.1 && git push origin v2.6.1-private.1
@@ -26,8 +26,45 @@ env:
   VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
+  # RockyCode Setup is built once per OS and goes into the Windows zip and MSI and the .deb.
+  setup-app:
+    name: RockyCode Setup (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x64
+            rust: x86_64-pc-windows-gnu
+            file: rockycode-setup.exe
+          - target: linux-x64
+            rust: x86_64-unknown-linux-gnu
+            file: rockycode-setup
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Install the Windows linker
+        if: matrix.target == 'windows-x64'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-mingw-w64-x86-64
+      - name: Test and build
+        working-directory: packages/rockycode-setup
+        run: |
+          rustup target add ${{ matrix.rust }}
+          cargo test --locked
+          cargo build --locked --release --target ${{ matrix.rust }}
+          mkdir -p ../../out
+          cp target/${{ matrix.rust }}/release/${{ matrix.file }} ../../out/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: setup-app-${{ matrix.target }}
+          path: out/${{ matrix.file }}
+          if-no-files-found: error
+
   cli:
     name: rockycode.exe (${{ matrix.target }})
+    needs: setup-app
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -47,13 +84,18 @@ jobs:
         run: |
           export OPENCODE_VERSION="${VERSION#v}"
           bun run script/build.ts --skip-web-ui --outdir=dist
+      # The x64 build of RockyCode Setup; ARM64 Windows runs it through its x64 emulation.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: setup-app-windows-x64
+          path: setup-app
       - name: Package
         run: |
           version="${VERSION#v}"
           name="rockycode-${version}-${{ matrix.target }}"
           mkdir -p "out/$name"
-          cp packages/cli/dist/cli-${{ matrix.target }}/bin/rockycode.exe "out/$name/"
-          cp deploy/private/opencode.jsonc deploy/private/managed-opencode.json deploy/private/README.md \
+          cp packages/cli/dist/cli-${{ matrix.target }}/bin/rockycode.exe setup-app/rockycode-setup.exe "out/$name/"
+          cp deploy/private/rockycode.jsonc deploy/private/managed-rockycode.json deploy/private/README.md \
             deploy/private/windows/install.ps1 "out/$name/"
           (cd out && zip -qr "$name.zip" "$name")
           # The executable on its own, for people who only want the .exe.
@@ -82,6 +124,7 @@ jobs:
 
   linux:
     name: rockycode .deb (linux-x64)
+    needs: setup-app
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -95,16 +138,22 @@ jobs:
         run: |
           export OPENCODE_VERSION="${VERSION#v}"
           bun run script/build.ts --skip-web-ui --outdir=dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: setup-app-linux-x64
+          path: setup-app
       - name: Package
         run: |
           version="${VERSION#v}"
           binary=packages/cli/dist/cli-linux-x64/bin/rockycode
-          # The .deb for Ubuntu and Debian: installs /usr/bin/rockycode.
-          sh deploy/private/linux/build-deb.sh "$binary" "$version" out amd64
+          setup_app=setup-app/rockycode-setup
+          chmod +x "$setup_app"
+          # The .deb for Ubuntu and Debian: installs /usr/bin/rockycode and /usr/bin/rockycode-setup.
+          sh deploy/private/linux/build-deb.sh "$binary" "$version" out amd64 "$setup_app"
           # The program alone, for other distributions.
           name="rockycode-${version}-linux-x64"
           mkdir -p "out/$name"
-          cp "$binary" deploy/private/opencode.jsonc deploy/private/managed-opencode.json deploy/private/README.md \
+          cp "$binary" "$setup_app" deploy/private/rockycode.jsonc deploy/private/managed-rockycode.json deploy/private/README.md \
             "out/$name/"
           tar -C out -czf "out/$name.tar.gz" "$name"
       - name: Check the package installs and runs
@@ -112,6 +161,8 @@ jobs:
           sudo apt-get install -y ./out/rockycode_*_amd64.deb
           rockycode --version
           rockycode --help | grep -q "rockycode <subcommand>"
+          rockycode-setup --help
+          test -f /usr/share/applications/rockycode-setup.desktop
           sudo apt-get remove -y rockycode
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -155,10 +206,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The setup-app-* artifacts are already inside the packages, so only these are published.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
+          pattern: cli-*
           path: assets
           merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vscode
+          path: assets
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -173,15 +230,20 @@ jobs:
 
           **Windows, pick one:**
           - \`rockycode-${version}-windows-x64.msi\`: double-click to install for your user (no admin rights);
-            it adds \`rockycode\` to your PATH and replaces older versions, including ones named OpenCode.
+            it adds \`rockycode\` to your PATH and RockyCode Setup to the Start menu, and replaces older versions,
+            including ones named OpenCode.
           - \`rockycode-${version}-windows-x64.exe\`: just the program; rename it to \`rockycode.exe\`.
-          - \`rockycode-${version}-windows-x64.zip\`: the program, config templates and \`install.ps1\`.
+          - \`rockycode-${version}-windows-x64.zip\`: the program, RockyCode Setup, config templates and \`install.ps1\`.
+
+          **RockyCode Setup** is a window for adding your model endpoints and API keys and changing settings, with a
+          first-run wizard. Open it from the Start menu (Windows) or the app menu (Ubuntu), or run \`rockycode-setup\`.
+          It makes no outside connections; it only checks the endpoints you enter.
 
           Use \`-windows-arm64\` for ARM laptops (no MSI) and \`-windows-x64-baseline\` for CPUs without AVX2.
 
           **Ubuntu / Debian (x64):**
-          - \`rockycode_${version/-/+}_amd64.deb\`: \`sudo apt install ./rockycode_${version/-/+}_amd64.deb\`, then run
-            \`rockycode setup\`. Remove with \`sudo apt remove rockycode\`.
+          - \`rockycode_${version/-/+}_amd64.deb\`: \`sudo apt install ./rockycode_${version/-/+}_amd64.deb\`, then open
+            RockyCode Setup or run \`rockycode setup\`. Remove with \`sudo apt remove rockycode\`.
           - \`rockycode-${version}-linux-x64.tar.gz\`: the program alone, for other distributions.
 
           **VS Code:** \`rockycode-${version}.vsix\` is the RockyCode chat extension. Install the program above first,

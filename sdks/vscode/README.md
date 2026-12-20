@@ -44,7 +44,7 @@ the chat so far to free up space.
 
 | Mention a file with `@`                                          | Commands with `/`                                    |
 | ---------------------------------------------------------------- | ---------------------------------------------------- |
-| ![File search after typing @hel](images/screenshots/mention.png) | ![The command menu](images/screenshots/commands.png) |
+| ![File search after typing @mod](images/screenshots/mention.png) | ![The command menu](images/screenshots/commands.png) |
 
 ### Commands
 

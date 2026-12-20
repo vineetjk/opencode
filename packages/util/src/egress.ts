@@ -4,24 +4,25 @@ import { appendFileSync, mkdirSync, readFileSync, statSync } from "node:fs"
 import net from "node:net"
 import os from "node:os"
 import path from "node:path"
+import { Brand } from "./brand.js"
 
 /**
  * Outbound network guard for private deployments: once installed, every HTTP, WebSocket and TCP connection this
  * process opens must go to the machine itself, a private network address, an internal-only DNS suffix, or a host
- * listed in `OPENCODE_EGRESS_ALLOW`. Anything else fails before a byte is sent.
+ * listed in `ROCKYCODE_EGRESS_ALLOW` (or `OPENCODE_EGRESS_ALLOW`). Anything else fails before a byte is sent.
  *
  * Hosts are matched by name or IP literal, never by DNS resolution, so the decision does not depend on what a resolver
  * answers and the allowlist reads the same in an audit as it does at runtime. Allowing a host from a provider's
- * `baseURL` automatically would let a repository's `opencode.json` open a route out, so only the environment and the
- * allowlist files can: `egress-allow.txt` in the user's config directory (written by `opencode setup`) and in the
+ * `baseURL` automatically would let a repository's `rockycode.json` open a route out, so only the environment and the
+ * allowlist files can: `egress-allow.txt` in the user's config directory (written by `rockycode setup`) and in the
  * system config directory (for administrators). The files are read again when a connection would be blocked, so a
- * host added while OpenCode runs takes effect without a restart.
+ * host added while RockyCode runs takes effect without a restart.
  *
  * Covers `fetch`, `WebSocket` and `node:net` sockets, which `node:http`, `node:https` and `node:tls` use in Bun and
  * Node. Child processes (shell commands, language servers, stdio MCP servers) have their own network stack; contain
  * them with a firewall or egress proxy.
  *
- * Web mode adds a second list, the sites agents may read: `OPENCODE_WEB_ALLOW` and `web-allow.txt` beside the egress
+ * Web mode adds a second list, the sites agents may read: `ROCKYCODE_WEB_ALLOW` (read as `OPENCODE_WEB_ALLOW`) and `web-allow.txt` beside the egress
  * allowlist files. Those hosts are reachable only while web mode is on in an open project, so with web mode off they
  * are blocked like any other public host.
  */
@@ -68,20 +69,19 @@ export function allowed(host: string, allow: readonly string[] = patterns()) {
   return allow.some((pattern) => matches(name, pattern))
 }
 
-/** The allowlist file in the user's config directory, which `opencode setup` adds hosts to. */
+/** The allowlist file in the user's config directory, which `rockycode setup` adds hosts to. */
 export function userFile() {
+  const base = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config")
   const config =
-    process.env.OPENCODE_CONFIG_DIR ??
-    path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "opencode")
+    process.env.OPENCODE_CONFIG_DIR ?? Brand.pick(path.join(base, Brand.folder), path.join(base, Brand.legacy))
   return path.join(config, "egress-allow.txt")
 }
 
-/** The allowlist file in the system config directory, beside the managed `opencode.json`. */
-export function systemFile() {
-  if (process.platform === "win32")
-    return path.join(process.env.ProgramData || "C:\\ProgramData", "opencode", "egress-allow.txt")
-  if (process.platform === "darwin") return "/Library/Application Support/opencode/egress-allow.txt"
-  return "/etc/opencode/egress-allow.txt"
+/** The allowlist files in the system config folders (`/etc/rockycode`, then the older `/etc/opencode`). */
+export function systemFiles() {
+  const root = process.platform === "win32" ? path.win32.parse(process.env.ProgramData || "C:\\ProgramData").root : "/"
+  const { current, legacy } = Brand.systemDirectories(process.platform, root)
+  return [legacy, current].map((directory) => path.join(directory, "egress-allow.txt"))
 }
 
 /** The user's list of sites agents may read in web mode. */
@@ -89,9 +89,9 @@ export function webUserFile() {
   return path.join(path.dirname(userFile()), "web-allow.txt")
 }
 
-/** The administrator's list of sites agents may read in web mode, beside the system allowlist file. */
-export function webSystemFile() {
-  return path.join(path.dirname(systemFile()), "web-allow.txt")
+/** The administrator's lists of sites agents may read in web mode, beside the system allowlist files. */
+export function webSystemFiles() {
+  return systemFiles().map((file) => path.join(path.dirname(file), "web-allow.txt"))
 }
 
 /**
@@ -190,8 +190,8 @@ function configured() {
   const environment = patterns()
   const webEnvironment = patterns(process.env[webVariable])
   const load = () => {
-    const files = [systemFile(), userFile()]
-    const webFiles = [webSystemFile(), webUserFile()]
+    const files = [...systemFiles(), userFile()]
+    const webFiles = [...webSystemFiles(), webUserFile()]
     return {
       stamp: [...files, ...webFiles].map((file) => modified(file)).join(),
       allow: [...environment, ...files.flatMap((file) => readFile(file))],

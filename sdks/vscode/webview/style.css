@@ -2,11 +2,18 @@
 
 /*
  * Follows the VS Code theme through its CSS variables, so it fits light, dark and high-contrast themes.
- * The accent is RockyCode's own; everything else comes from the theme.
+ * The accent is RockyCode's own blue gradient; everything else comes from the theme.
+ * The tokens sit on body, where VS Code puts its theme class, so each theme can set its own accent.
  */
-:root {
-  --rc-accent: #d97757;
-  --rc-accent-soft: color-mix(in srgb, #d97757 16%, transparent);
+body {
+  /* Cyan to blue to indigo: the logo, the send button, primary buttons and the edges of focused panels. */
+  --rc-gradient: linear-gradient(135deg, #22c1ee 0%, #3b82f6 50%, #4f46e5 100%);
+  /* Text in the accent: lighter on dark themes, deeper on light ones, so it stays readable. */
+  --rc-accent: #60a5fa;
+  --rc-gradient-text: linear-gradient(120deg, #67d4f5 0%, #7aa7ff 45%, #a5a1ff 100%);
+  --rc-on-accent: #ffffff;
+  --rc-accent-soft: color-mix(in srgb, var(--rc-accent) 15%, transparent);
+  --rc-glow: color-mix(in srgb, #3b82f6 38%, transparent);
   --rc-warn: var(--vscode-charts-yellow, #cca700);
   --rc-danger: var(--vscode-charts-red, #e51400);
   --rc-ok: var(--vscode-charts-green, #4caf50);
@@ -14,6 +21,19 @@
   --rc-muted: var(--vscode-descriptionForeground);
   --rc-surface: var(--vscode-input-background);
   --rc-radius: 10px;
+}
+body.vscode-light {
+  --rc-accent: #2563eb;
+  --rc-gradient-text: linear-gradient(120deg, #0284c7 0%, #2563eb 45%, #4f46e5 100%);
+  --rc-accent-soft: color-mix(in srgb, var(--rc-accent) 10%, transparent);
+  --rc-glow: color-mix(in srgb, #3b82f6 24%, transparent);
+}
+/* High contrast: the theme's own focus colour, solid edges and no glow. */
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+  --rc-accent: var(--vscode-focusBorder, #f38518);
+  --rc-gradient-text: none;
+  --rc-glow: transparent;
 }
 * {
   box-sizing: border-box;
@@ -35,6 +55,14 @@ body {
   flex-direction: column;
   height: 100vh;
 }
+/* A thin strip of the brand gradient along the top of the panel. */
+#app::before {
+  content: "";
+  flex: none;
+  height: 2px;
+  background: var(--rc-gradient);
+  opacity: 0.85;
+}
 button {
   font: inherit;
   color: inherit;
@@ -48,10 +76,16 @@ button:disabled {
 }
 button.primary,
 .buttons button.primary {
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--rc-on-accent);
+  background: var(--rc-gradient);
   border-radius: 5px;
   padding: 4px 12px;
+  font-weight: 600;
+  box-shadow: 0 1px 6px var(--rc-glow);
+}
+button.primary:hover:not(:disabled),
+.send:hover:not(:disabled):not(.stop) {
+  filter: brightness(1.08);
 }
 .buttons button {
   background: var(--vscode-button-secondaryBackground);
@@ -178,9 +212,20 @@ kbd {
   font-size: 34px;
   color: var(--rc-accent);
 }
+.welcome .logo svg {
+  filter: drop-shadow(0 6px 16px var(--rc-glow));
+}
 .welcome h2 {
   font-weight: 600;
-  margin: 6px 0 4px;
+  margin: 10px 0 4px;
+  background: var(--rc-gradient-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+body.vscode-high-contrast .welcome h2,
+body.vscode-high-contrast-light .welcome h2 {
+  color: var(--vscode-foreground);
 }
 .welcome p {
   max-width: 380px;
@@ -201,6 +246,11 @@ kbd {
   border-radius: 8px;
   color: var(--vscode-foreground);
 }
+.suggestion {
+  transition:
+    border-color 0.1s,
+    background 0.1s;
+}
 .suggestion:hover {
   border-color: var(--rc-accent);
   background: var(--rc-accent-soft);
@@ -216,8 +266,8 @@ kbd {
 }
 .message.user {
   position: relative;
-  background: var(--rc-surface);
-  border: 1px solid var(--rc-line);
+  background: color-mix(in srgb, var(--rc-accent) 7%, var(--rc-surface));
+  border: 1px solid color-mix(in srgb, var(--rc-accent) 22%, var(--rc-line));
   border-radius: var(--rc-radius);
   padding: 8px 12px;
 }
@@ -320,6 +370,7 @@ details > summary::-webkit-details-marker {
   background: var(--rc-danger);
 }
 .dot.running {
+  background: var(--rc-accent);
   animation: pulse 1s ease-in-out infinite;
 }
 @keyframes pulse {
@@ -357,6 +408,7 @@ details > summary::-webkit-details-marker {
 }
 .thinking .markdown {
   border-left: 2px solid var(--rc-line);
+  border-image: var(--rc-gradient) 1;
   padding-left: 10px;
   margin: 4px 0 4px 4px;
   font-style: normal;
@@ -428,6 +480,7 @@ details > summary::-webkit-details-marker {
 }
 .history .session.active {
   background: var(--rc-accent-soft);
+  box-shadow: inset 2px 0 0 var(--rc-accent);
 }
 .session-text {
   flex: 1;
@@ -455,12 +508,16 @@ details > summary::-webkit-details-marker {
   max-height: 55vh;
   overflow-y: auto;
 }
+/* A card that waits for the user gets a gradient edge: the background fills the padding box, the gradient the border. */
 .card {
   margin: 8px 0;
   padding: 10px 12px;
   border-radius: var(--rc-radius);
-  background: var(--vscode-editorWidget-background);
-  border: 1px solid var(--rc-accent);
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--vscode-editorWidget-background), var(--vscode-editorWidget-background)) padding-box,
+    var(--rc-gradient) border-box;
+  box-shadow: 0 4px 18px var(--rc-glow);
 }
 .card-title {
   font-weight: 600;
@@ -482,10 +539,13 @@ details > summary::-webkit-details-marker {
   border-radius: 6px;
   border: 1px solid var(--rc-line);
 }
+/* The suggested answer: also a .primary button, so it takes back the text colour and drops the button's shadow. */
 .choice:hover,
 .choice.primary {
   border-color: var(--rc-accent);
   background: var(--rc-accent-soft);
+  color: var(--vscode-foreground);
+  box-shadow: none;
 }
 .choice kbd {
   margin-right: 6px;
@@ -534,8 +594,23 @@ details > summary::-webkit-details-marker {
   transition: border-color 0.1s;
 }
 .composer:focus-within {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--rc-surface), var(--rc-surface)) padding-box,
+    var(--rc-gradient) border-box;
+  box-shadow: 0 0 0 3px var(--rc-accent-soft);
+}
+body.vscode-high-contrast .card,
+body.vscode-high-contrast-light .card,
+body.vscode-high-contrast .composer:focus-within,
+body.vscode-high-contrast-light .composer:focus-within {
   border-color: var(--rc-accent);
-  box-shadow: 0 0 0 1px var(--rc-accent-soft);
+  background: var(--vscode-editorWidget-background);
+  box-shadow: none;
+}
+body.vscode-high-contrast .composer:focus-within,
+body.vscode-high-contrast-light .composer:focus-within {
+  background: var(--rc-surface);
 }
 .chips {
   display: flex;
@@ -611,9 +686,10 @@ textarea::placeholder {
   color: var(--rc-accent);
   background: var(--rc-accent-soft);
 }
+/* Plan mode is violet, so it doesn't read as the blue accent. */
 .mode.plan {
-  color: var(--vscode-charts-blue, #4f8ff7);
-  background: color-mix(in srgb, var(--vscode-charts-blue, #4f8ff7) 15%, transparent);
+  color: var(--vscode-charts-purple, #b180d7);
+  background: color-mix(in srgb, var(--vscode-charts-purple, #b180d7) 15%, transparent);
 }
 select.pick {
   font: inherit;
@@ -661,8 +737,9 @@ select.pick option {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: var(--rc-accent);
-  color: #fff;
+  background: var(--rc-gradient);
+  color: var(--rc-on-accent);
+  box-shadow: 0 2px 8px var(--rc-glow);
   font-weight: 700;
   flex: none;
   display: inline-flex;
@@ -672,7 +749,11 @@ select.pick option {
 .send.stop {
   background: var(--vscode-foreground);
   color: var(--vscode-editor-background);
+  box-shadow: none;
   font-size: 0.75em;
+}
+.send:disabled {
+  box-shadow: none;
 }
 
 /* @ and / menu */

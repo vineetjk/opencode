@@ -416,28 +416,36 @@ describe("Config", () => {
   )
 
   test("resolves the system configuration directory per platform", () => {
-    expect(ConfigDiscovery.systemDirectory("darwin")).toBe(AbsolutePath.make("/Library/Application Support/opencode"))
-    expect(ConfigDiscovery.systemDirectory("linux")).toBe(AbsolutePath.make("/etc/opencode"))
+    expect(ConfigDiscovery.systemDirectory("darwin")).toBe(AbsolutePath.make("/Library/Application Support/rockycode"))
+    expect(ConfigDiscovery.systemDirectory("linux")).toBe(AbsolutePath.make("/etc/rockycode"))
+    expect(ConfigDiscovery.systemDirectories("linux")).toEqual({
+      current: AbsolutePath.make("/etc/rockycode"),
+      legacy: AbsolutePath.make("/etc/opencode"),
+    })
   })
 
   it.effect("resolves the Windows system directory from the Windows directory, never the environment", () =>
     withEnv({ ProgramData: "D:\\Redirected", ALLUSERSPROFILE: "D:\\Redirected", SystemDrive: "D:" }, () =>
       Effect.sync(() =>
         expect(ConfigDiscovery.systemDirectory("win32", () => "E:\\WINDOWS")).toBe(
-          AbsolutePath.make("E:\\ProgramData\\opencode"),
+          AbsolutePath.make("E:\\ProgramData\\rockycode"),
         ),
       ),
     ),
   )
 
   test("checks per-user managed preferences only for a name that is one path segment", () => {
-    const machine = AbsolutePath.make("/Library/Managed Preferences/ai.opencode.managed.plist")
+    const machine = [
+      AbsolutePath.make("/Library/Managed Preferences/ai.rockycode.managed.plist"),
+      AbsolutePath.make("/Library/Managed Preferences/ai.opencode.managed.plist"),
+    ]
     expect(ConfigDiscovery.preferencePaths("alex")).toEqual([
+      AbsolutePath.make("/Library/Managed Preferences/alex/ai.rockycode.managed.plist"),
       AbsolutePath.make("/Library/Managed Preferences/alex/ai.opencode.managed.plist"),
-      machine,
+      ...machine,
     ])
     for (const user of ["", ".", "..", "../../tmp/evil", "a/b", "a\0b"]) {
-      expect(ConfigDiscovery.preferencePaths(user)).toEqual([machine])
+      expect(ConfigDiscovery.preferencePaths(user)).toEqual(machine)
     }
   })
 
@@ -1942,10 +1950,54 @@ describe("Config", () => {
               {
                 type: "entries",
                 path: tmp.path,
-                names: [".agents", ".claude", ".opencode", "opencode.json", "opencode.jsonc"],
+                names: [
+                  ".agents",
+                  ".claude",
+                  ".opencode",
+                  ".rockycode",
+                  "opencode.json",
+                  "opencode.jsonc",
+                  "rockycode.json",
+                  "rockycode.jsonc",
+                ],
               },
             ])
           }).pipe(Effect.provide(testLayer(tmp.path, undefined, undefined, undefined, Watcher.testLayer)))
+        }),
+      ),
+    ),
+  )
+
+  it.live("loads rockycode files after opencode files and .rockycode after .opencode", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          yield* Effect.promise(async () => {
+            await fs.mkdir(path.join(tmp.path, ".opencode"), { recursive: true })
+            await fs.mkdir(path.join(tmp.path, ".rockycode"), { recursive: true })
+            await Promise.all([
+              fs.writeFile(path.join(tmp.path, "opencode.json"), JSON.stringify({ $schema: "old-file" })),
+              fs.writeFile(path.join(tmp.path, "rockycode.json"), JSON.stringify({ $schema: "new-file" })),
+              fs.writeFile(
+                path.join(tmp.path, ".opencode", "opencode.json"),
+                JSON.stringify({ $schema: "old-folder" }),
+              ),
+              fs.writeFile(
+                path.join(tmp.path, ".rockycode", "rockycode.json"),
+                JSON.stringify({ $schema: "new-folder" }),
+              ),
+            ])
+          })
+          return yield* Effect.gen(function* () {
+            const config = yield* Config.Service
+            const documents = (yield* config.entries()).filter((entry) => entry.type === "document")
+            expect(documents.map((document) => document.info.$schema)).toEqual([
+              "old-file",
+              "new-file",
+              "old-folder",
+              "new-folder",
+            ])
+          }).pipe(Effect.provide(testLayer(tmp.path)))
         }),
       ),
     ),
@@ -2313,7 +2365,16 @@ describe("Config", () => {
             expect(yield* watcher.subscriptions()).toContainEqual({
               path: tmp.path,
               type: "entries",
-              names: [".agents", ".claude", ".opencode", "opencode.json", "opencode.jsonc"],
+              names: [
+                ".agents",
+                ".claude",
+                ".opencode",
+                ".rockycode",
+                "opencode.json",
+                "opencode.jsonc",
+                "rockycode.json",
+                "rockycode.jsonc",
+              ],
             })
           }).pipe(Effect.provide(testLayer(tmp.path)))
         }),

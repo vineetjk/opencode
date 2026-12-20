@@ -74,7 +74,7 @@ test.each([
       app.mockInput.pressArrow("right")
       await app.waitForFrame((frame) =>
         env
-          ? frame.includes("OPENCODE_FLAGS sets Rich media")
+          ? frame.includes("ROCKYCODE_FLAGS sets Rich media")
           : (on ? /Rich media +off *$/m : /Rich media +on *$/m).test(frame),
       )
       expect(info.experimental?.rich_media).toBe(env ? (experimental as Info["experimental"])?.rich_media : !on)

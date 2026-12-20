@@ -260,6 +260,6 @@ describe.concurrent("mini command", () => {
     const result = await cli(["mini", "--no-replay", "--server", "http://127.0.0.1:1"])
 
     expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain("opencode mini requires a TTY stdout")
+    expect(result.stderr).toContain("rockycode mini requires a TTY stdout")
   })
 })
