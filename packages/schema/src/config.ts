@@ -18,6 +18,7 @@ import { ConfigPlugin } from "./config/plugin.js"
 import { ConfigPolicy } from "./config/policy.js"
 import { ConfigProvider } from "./config/provider.js"
 import { ConfigReference } from "./config/reference.js"
+import { ConfigWeb } from "./config/web.js"
 import { ConfigWebSearch } from "./config/websearch.js"
 import { ConfigToolOutput } from "./config/tool-output.js"
 import { ConfigWatcher } from "./config/watcher.js"
@@ -107,6 +108,9 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   }),
   websearch: ConfigWebSearch.Selection.pipe(optional).annotate({
     description: "Web search provider selection",
+  }),
+  web: ConfigWeb.Info.pipe(optional).annotate({
+    description: "Opt-in web mode: search through a self-hosted SearXNG and read allowlisted sites (default: off)",
   }),
   plugins: ConfigPlugin.Plugins.pipe(optional).annotate({
     description: "Ordered plugin enablement directives and external package declarations",
