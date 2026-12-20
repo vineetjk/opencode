@@ -66,7 +66,7 @@ function run(executable: string, args: readonly string[], timeout = 20_000) {
         reject(
           new Error(
             missing
-              ? `Could not find the OpenCode program (${executable}). Install it, or set "rockycode.executable" in Settings.`
+              ? `Could not find the RockyCode program (${executable}). Install it, or set "rockycode.executable" in Settings.`
               : `${executable} ${args.join(" ")} failed: ${(stderr || error.message).trim()}`,
           ),
         )

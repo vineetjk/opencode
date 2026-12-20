@@ -111,7 +111,7 @@ so you can run several at once.
 
 Click **✦** (or type `/agents`) and describe a task, for example "review STM32 HAL code for blocking calls inside
 interrupts". Your model writes the agent's instructions and picks how much it may do. RockyCode saves the agent to
-`.opencode/agents/<name>.md` in the project:
+`.rockycode/agents/<name>.md` in the project (or `.opencode/agents/` if the project only has that older folder):
 
 | Access        | The agent may                                                                        |
 | ------------- | ------------------------------------------------------------------------------------ |
