@@ -1,4 +1,4 @@
-# Lock it down
+# Managed policy
 
 `deploy/private/managed-rockycode.json` is a system policy file. Users and repositories can't override it. Copy it into
 the system config folder:
@@ -16,6 +16,10 @@ sudo install -Dm644 /usr/share/rockycode/config-templates/managed-rockycode.json
 ```
 
 On Windows, make sure ordinary users can read the folder but not change it.
+
+The **Company policy** page in RockyCode Setup shows whether the policy is installed and gives the command to copy it:
+
+![RockyCode Setup: company policy page](/screenshots/setup/settings-6-policy.png)
 
 ## What the policy does
 

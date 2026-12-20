@@ -1,4 +1,4 @@
-# Install
+# Installation
 
 Download the files from the repository's **Releases** page. Each release has the program for Windows and Linux, and
 the VS Code extension.
@@ -52,4 +52,4 @@ Then [set it up](/guide/setup) with your model endpoints.
 
 ## VS Code
 
-Install the program first, then the extension. See [In VS Code](/guide/vscode).
+Install the program first, then the extension. See [VS Code extension](/guide/vscode).

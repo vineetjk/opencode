@@ -1,7 +1,44 @@
 import { defineConfig } from "vitepress"
 
-// The names users type: the command, config folder, project folder, config file and environment prefix.
-// Pages use them as written; search the docs for these strings to change them.
+const sidebar = [
+  {
+    text: "Getting started",
+    items: [
+      { text: "Introduction", link: "/" },
+      { text: "Installation", link: "/guide/install" },
+      { text: "Setup", link: "/guide/setup" },
+    ],
+  },
+  {
+    text: "Using RockyCode",
+    items: [
+      { text: "Terminal UI", link: "/guide/terminal" },
+      { text: "VS Code extension", link: "/guide/vscode" },
+      { text: "Models", link: "/guide/models" },
+      { text: "Images and vision models", link: "/guide/images" },
+      { text: "Web mode", link: "/guide/web-mode" },
+    ],
+  },
+  {
+    text: "Administration",
+    items: [
+      { text: "Network guard", link: "/admin/network-guard" },
+      { text: "Managed policy", link: "/admin/policy" },
+      { text: "Privacy", link: "/admin/privacy" },
+      { text: "Building and releasing", link: "/admin/release" },
+      { text: "Syncing with upstream", link: "/admin/upstream" },
+    ],
+  },
+  {
+    text: "Reference",
+    items: [
+      { text: "CLI commands", link: "/reference/commands" },
+      { text: "Configuration", link: "/reference/config" },
+      { text: "Keyboard shortcuts", link: "/reference/keys" },
+    ],
+  },
+]
+
 export default defineConfig({
   title: "RockyCode",
   description: "An AI coding agent for your terminal and VS Code that runs on your company's own models.",
@@ -13,56 +50,15 @@ export default defineConfig({
   themeConfig: {
     logo: "/logo.svg",
     nav: [
-      { text: "Guide", link: "/guide/what-is-rockycode", activeMatch: "/guide/" },
-      { text: "Administrators", link: "/admin/network-guard", activeMatch: "/admin/" },
-      { text: "Reference", link: "/reference/config", activeMatch: "/reference/" },
+      { text: "Guide", link: "/", activeMatch: "^/($|guide/)" },
+      { text: "Administration", link: "/admin/network-guard", activeMatch: "^/admin/" },
+      { text: "Reference", link: "/reference/commands", activeMatch: "^/reference/" },
     ],
-    sidebar: {
-      "/guide/": [
-        {
-          text: "Getting started",
-          items: [
-            { text: "What is RockyCode", link: "/guide/what-is-rockycode" },
-            { text: "Install", link: "/guide/install" },
-            { text: "Set up", link: "/guide/setup" },
-          ],
-        },
-        {
-          text: "Using RockyCode",
-          items: [
-            { text: "In the terminal", link: "/guide/terminal" },
-            { text: "In VS Code", link: "/guide/vscode" },
-            { text: "Your models", link: "/guide/models" },
-            { text: "Images and vision models", link: "/guide/images" },
-            { text: "Web mode", link: "/guide/web-mode" },
-          ],
-        },
-      ],
-      "/admin/": [
-        {
-          text: "Administrators",
-          items: [
-            { text: "Network guard", link: "/admin/network-guard" },
-            { text: "Lock it down", link: "/admin/policy" },
-            { text: "Privacy", link: "/admin/privacy" },
-            { text: "Build and release", link: "/admin/release" },
-            { text: "Keeping up with OpenCode", link: "/admin/upstream" },
-          ],
-        },
-      ],
-      "/reference/": [
-        {
-          text: "Reference",
-          items: [
-            { text: "Files and settings", link: "/reference/config" },
-            { text: "Commands", link: "/reference/commands" },
-            { text: "Keyboard shortcuts", link: "/reference/keys" },
-          ],
-        },
-      ],
-    },
+    // One sidebar on every page, so the whole table of contents is always visible.
+    sidebar,
     search: { provider: "local" },
-    outline: { level: [2, 3] },
+    outline: { level: [2, 3], label: "On this page" },
+    docFooter: { prev: "Previous", next: "Next" },
     footer: {
       message: "Built on OpenCode, released under the MIT license.",
     },

@@ -1,4 +1,4 @@
-# Build and release
+# Building and releasing
 
 ## Build from source
 

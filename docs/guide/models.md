@@ -1,4 +1,4 @@
-# Your models
+# Models
 
 RockyCode reads each endpoint's `/models` list and refreshes it every five minutes, so new models show up by themselves
 and you never type model names.

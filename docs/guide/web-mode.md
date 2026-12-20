@@ -92,4 +92,4 @@ Managed config loads last, so it decides:
 - `web-allow.txt` in the system config folder is the site list for everyone on the machine.
 
 To allow web mode under the policy file, set `"enabled": true` (or remove the `web` setting) and remove its `webfetch`
-statement. See [Lock it down](/admin/policy).
+statement. See [Managed policy](/admin/policy).

@@ -1,4 +1,4 @@
-# In the terminal
+# Terminal UI
 
 Run `rockycode` in your project's folder. RockyCode opens its terminal UI, reads the project as it needs to, and keeps
 each conversation as a session you can come back to.
@@ -15,6 +15,8 @@ RockyCode while it works.
 - Paste a screenshot into the prompt. If your model can't read images, your vision model
   [describes it](/guide/images) first.
 
+![Adding a file to a message with @](/screenshots/tui/mention.png)
+
 ## Agents
 
 **Shift+Tab** switches between agents:
@@ -27,7 +29,7 @@ RockyCode while it works.
 ## Models
 
 `/models` (or **Ctrl+X** then **M**) lists the models from all your endpoints. **F2** switches to the model you used
-before. RockyCode finds the models itself; see [Your models](/guide/models).
+before. RockyCode finds the models itself; see [Models](/guide/models).
 
 ![Choosing a model](/screenshots/tui/models.png)
 

@@ -1,4 +1,4 @@
-# Keeping up with OpenCode
+# Syncing with upstream OpenCode
 
 RockyCode follows OpenCode's `dev` branch. Upstream changes are merged in, and the RockyCode changes (the network guard,
 the removed telemetry and services, model setup, the rename and the packaging) are carried on top.

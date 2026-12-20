@@ -1,4 +1,4 @@
-# Files and settings
+# Configuration
 
 ## Where RockyCode keeps things
 

@@ -56,7 +56,19 @@ rockycode           # start coding
 
 Use the RockyCode Setup app, or run `rockycode setup` for the same steps in the terminal:
 
-<p align="center"><img src="docs/public/screenshots/tui/setup.png" width="520" alt="rockycode setup adding a vision endpoint"></p>
+<table>
+  <tr>
+    <td><img src="docs/public/screenshots/setup/wizard-2-add-endpoint.png" alt="RockyCode Setup adding a model endpoint"></td>
+    <td><img src="docs/public/screenshots/tui/setup.png" alt="rockycode setup adding a vision endpoint"></td>
+  </tr>
+  <tr>
+    <td align="center">RockyCode Setup</td>
+    <td align="center"><code>rockycode setup</code> in a terminal</td>
+  </tr>
+</table>
+
+The app also sets the default model, allowed hosts and permissions, and opens again later as a settings window. See
+[Set up](docs/guide/setup.md).
 
 - **Add a model endpoint:** a name (`LLM`, `Vision`, ...), the base URL (`http://10.0.0.21:8000/v1`) and the API key.
   It checks the endpoint, saves it as the provider `company-<name>` in `rockycode.json`, keeps the key in the credential store rather than
@@ -121,7 +133,7 @@ unless approved), copy `deploy/private/managed-rockycode.json` into the system c
 Your settings live in `~/.config/rockycode` (`rockycode.json`), projects use `rockycode.json` and `.rockycode/`, and
 environment variables start with `ROCKYCODE_`. RockyCode still reads the old OpenCode names (`~/.config/opencode`,
 `opencode.json`, `.opencode/`, `OPENCODE_*`), so existing setups keep working. See
-[Files and settings](docs/reference/config.md).
+[Configuration](docs/reference/config.md).
 
 ## Docs site
 

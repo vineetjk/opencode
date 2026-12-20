@@ -1,4 +1,4 @@
-# In VS Code
+# VS Code extension
 
 The RockyCode extension is a chat panel for VS Code. It starts the installed `rockycode` service and does everything
 through it, so it uses the same model endpoints, keys and network guard as the terminal app.

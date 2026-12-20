@@ -22,4 +22,4 @@ In the terminal UI, many shortcuts start with the leader key, **Ctrl+X**: press 
 | **Ctrl+X** **T**          | Show or hide the terminal pane |
 | **Ctrl+C**, **Ctrl+X** **Q** | Quit                        |
 
-For the VS Code extension's keys, see [In VS Code](/guide/vscode#keys).
+For the VS Code extension's keys, see [VS Code extension](/guide/vscode#keys).
