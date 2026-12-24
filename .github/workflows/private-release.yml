@@ -283,21 +283,30 @@ jobs:
 
           **Windows, pick one:**
           - \`rockycode-${version}-windows-x64.msi\`: double-click to install for your user (no admin rights);
-            it adds \`rockycode\` to your PATH and RockyCode Setup to the Start menu, and replaces older versions,
-            including ones named OpenCode.
+            it adds \`rockycode\` to your PATH and RockyCode (the desktop app) and RockyCode Setup to the Start menu,
+            and replaces older versions, including ones named OpenCode.
           - \`rockycode-${version}-windows-x64.exe\`: just the program; rename it to \`rockycode.exe\`.
-          - \`rockycode-${version}-windows-x64.zip\`: the program, RockyCode Setup, config templates and \`install.ps1\`.
+          - \`rockycode-${version}-windows-x64.zip\`: the program, RockyCode Desktop, RockyCode Setup, config templates
+            and \`install.ps1\`.
+
+          **RockyCode Desktop** is a chat app: pick a project folder, ask for what you want, and review file edits and
+          approve commands as RockyCode works. It runs the installed \`rockycode\` program, so it uses the same models,
+          settings and network allowlist, and makes no outside connections of its own. Open **RockyCode** from the
+          Start menu (Windows) or the app menu (Ubuntu), or run \`rockycode-desktop\`.
 
           **RockyCode Setup** is a window for adding your model endpoints and API keys and changing settings, with a
           first-run wizard. Open it from the Start menu (Windows) or the app menu (Ubuntu), or run \`rockycode-setup\`.
           It makes no outside connections; it only checks the endpoints you enter.
 
-          Use \`-windows-arm64\` for ARM laptops (no MSI) and \`-windows-x64-baseline\` for CPUs without AVX2.
+          Use \`-windows-arm64\` for ARM laptops (no MSI, no desktop app yet) and \`-windows-x64-baseline\` for CPUs
+          without AVX2.
 
           **Ubuntu / Debian (x64):**
           - \`rockycode_${version/-/+}_amd64.deb\`: \`sudo apt install ./rockycode_${version/-/+}_amd64.deb\`, then open
-            RockyCode Setup or run \`rockycode setup\`. Remove with \`sudo apt remove rockycode\`.
-          - \`rockycode-${version}-linux-x64.tar.gz\`: the program alone, for other distributions.
+            RockyCode Setup or run \`rockycode setup\`. It also installs RockyCode Desktop. Remove with
+            \`sudo apt remove rockycode\`.
+          - \`rockycode-${version}-linux-x64.tar.gz\`: the program, RockyCode Setup and RockyCode Desktop, for other
+            distributions.
 
           **VS Code:** \`rockycode-${version}.vsix\` is the RockyCode chat extension. Install the program above first,
           then in VS Code: Extensions view > \`...\` menu > Install from VSIX.
