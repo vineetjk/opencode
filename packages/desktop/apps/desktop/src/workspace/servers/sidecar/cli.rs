@@ -23,9 +23,9 @@ use opencode_servers::sidecar::ConnectMode;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-/// Canonical internal error returned when no OpenCode CLI executable can be resolved.
+/// Canonical internal error returned when no `rockycode` command can be resolved.
 pub(super) const ERR_CLI_NOT_FOUND: &str =
-    "OpenCode CLI executable not found. Install OpenCode or run opencode serve --service.";
+    "The rockycode command was not found. Install RockyCode, or put rockycode on your PATH.";
 
 /// The first --version after an update can take several seconds while antivirus scans it
 /// (desktop-cli.ts:17).
@@ -175,8 +175,10 @@ fn dev_executable_name() -> &'static str {
     if cfg!(windows) { "opencode-cli-dev.exe" } else { "opencode-cli-dev" }
 }
 
+/// RockyCode: the app starts the `rockycode` command as its server, never upstream's `opencode`,
+/// so the private build's network guard, config folders and permission rules always apply.
 fn cli_binary_name() -> &'static str {
-    if cfg!(windows) { "opencode.exe" } else { "opencode" }
+    if cfg!(windows) { "rockycode.exe" } else { "rockycode" }
 }
 
 fn current_arch() -> &'static str {
@@ -352,6 +354,12 @@ fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<Re
         });
     }
 
+    // RockyCode: the `rockycode` command installed beside this app (the MSI and the .deb put both
+    // in one folder) comes first, used where it is (no staged copy).
+    if let Some(beside) = find_cli_beside_app() {
+        return Ok(ResolvedCli { version: None, command: command_for_path(&beside), staged_binary: None, bundled: false });
+    }
+
     // 2. Bundled opencode-cli shipped alongside this app (desktop-cli.ts:74-86).
     if let Some(bundled) = find_bundled_cli(isolated) {
         let version = bundled_version(&bundled)?;
@@ -379,12 +387,18 @@ fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<Re
         });
     }
 
-    // 3. System-installed opencode CLI or official OpenCode Desktop's CLI.
+    // 3. A `rockycode` command on PATH or in a standard install folder.
     if let Some(command) = find_system_or_official_cli(env) {
         return Ok(ResolvedCli { version: None, command, staged_binary: None, bundled: false });
     }
 
     Err(ERR_CLI_NOT_FOUND.into())
+}
+
+fn find_cli_beside_app() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let path = exe.parent()?.join(cli_binary_name());
+    (path.is_file() && std::fs::canonicalize(&path).ok() != std::fs::canonicalize(&exe).ok()).then_some(path)
 }
 
 fn find_bundled_cli(isolated: bool) -> Option<PathBuf> {
@@ -634,8 +648,7 @@ fn stage_cli(source: &Path, version: &str) -> Result<PathBuf, String> {
     Ok(destination)
 }
 
-/// Looks up the user's installed opencode CLI (resolved PATH, standard install dirs, then
-/// official OpenCode Desktop's staged/bundled CLI).
+/// Looks up the installed `rockycode` command (resolved PATH, then standard install folders).
 fn find_system_or_official_cli(env: &BTreeMap<String, String>) -> Option<Vec<String>> {
     let current_exe = std::env::current_exe().ok().and_then(|p| std::fs::canonicalize(p).ok());
     let current_exe = current_exe.as_deref();
@@ -646,35 +659,26 @@ fn find_system_or_official_cli(env: &BTreeMap<String, String>) -> Option<Vec<Str
         return Some(cmd);
     }
 
-    // 2. Standard user install locations.
+    // 2. Standard install locations: the per-user MSI's folder, ~/.local/bin and the system bins.
     let bin_name = cli_binary_name();
     let mut candidates = Vec::new();
+    #[cfg(windows)]
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        candidates.push(local.join("Programs").join("rockycode").join(bin_name));
+    }
     if let Some(home) = rune::dirs::home_from(|k| std::env::var_os(k)) {
-        candidates.push(home.join(".opencode").join("bin").join(bin_name));
-        candidates.push(home.join(".bun").join("bin").join(bin_name));
         candidates.push(home.join(".local").join("bin").join(bin_name));
+        candidates.push(home.join(".bun").join("bin").join(bin_name));
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     {
-        candidates.push(PathBuf::from("/opt/homebrew/bin/opencode"));
-        candidates.push(PathBuf::from("/usr/local/bin/opencode"));
+        candidates.push(PathBuf::from("/usr/local/bin").join(bin_name));
+        candidates.push(PathBuf::from("/usr/bin").join(bin_name));
     }
-    #[cfg(target_os = "linux")]
-    {
-        candidates.push(PathBuf::from("/usr/local/bin/opencode"));
-        candidates.push(PathBuf::from("/usr/bin/opencode"));
-    }
-    if let Some(found) = candidates.into_iter().find(|p| p.is_file() && !is_desktop_self_or_packaged_gui(p, current_exe)) {
-        return Some(command_for_path(&found));
-    }
-
-    // 3. Official OpenCode Desktop's staged CLI (<official_userData>/cli/<newest>/opencode-cli).
-    if let Some(staged) = find_official_staged_cli() {
-        return Some(command_for_path(&staged));
-    }
-
-    // 4. Official OpenCode Desktop's bundled app resources.
-    find_official_app_cli().map(|p| command_for_path(&p))
+    candidates
+        .into_iter()
+        .find(|p| p.is_file() && !is_desktop_self_or_packaged_gui(p, current_exe))
+        .map(|found| command_for_path(&found))
 }
 
 /// The desktop app's own executable, or the packaged desktop's `<prefix>/bin/opencode` (the Linux
@@ -713,7 +717,7 @@ fn search_path(path_var: &str, current_exe: Option<&Path>) -> Option<Vec<String>
         }
         #[cfg(windows)]
         if fallback_cmd.is_none() {
-            for ext in ["opencode.cmd", "opencode.bat"] {
+            for ext in ["rockycode.cmd", "rockycode.bat"] {
                 let candidate = dir.join(ext);
                 if candidate.is_file() {
                     fallback_cmd = Some(candidate);
@@ -738,47 +742,4 @@ fn command_for_path(path: &Path) -> Vec<String> {
         }
     }
     vec![s]
-}
-
-fn find_official_staged_cli() -> Option<PathBuf> {
-    let exe_name = executable_name();
-    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
-    for dir in crate::dirs::official() {
-        let cli_root = dir.join("cli");
-        let Ok(entries) = std::fs::read_dir(&cli_root) else { continue };
-        for entry in entries.flatten() {
-            let candidate = entry.path().join(exe_name);
-            let Ok(meta) = std::fs::metadata(&candidate) else { continue };
-            if !meta.is_file() {
-                continue;
-            }
-            let modified = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
-            if best.as_ref().is_none_or(|(prev, _)| modified > *prev) {
-                best = Some((modified, candidate));
-            }
-        }
-    }
-    best.map(|(_, path)| path)
-}
-
-fn find_official_app_cli() -> Option<PathBuf> {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    #[cfg(target_os = "macos")]
-    for app in ["OpenCode.app", "OpenCode Beta.app", "OpenCode Dev.app"] {
-        candidates.push(PathBuf::from("/Applications").join(app).join("Contents/Resources/opencode-cli"));
-        if let Some(home) = rune::dirs::home_from(|k| std::env::var_os(k)) {
-            candidates.push(home.join("Applications").join(app).join("Contents/Resources/opencode-cli"));
-        }
-    }
-    #[cfg(windows)]
-    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
-        for app in ["OpenCode", "OpenCode Beta", "OpenCode Dev"] {
-            candidates.push(local.join("Programs").join(app).join("resources").join("opencode-cli.exe"));
-        }
-    }
-    #[cfg(target_os = "linux")]
-    for dir in ["/opt/OpenCode", "/opt/OpenCode Beta", "/opt/OpenCode Dev"] {
-        candidates.push(PathBuf::from(dir).join("resources").join("opencode-cli"));
-    }
-    candidates.into_iter().find(|p| p.is_file())
 }

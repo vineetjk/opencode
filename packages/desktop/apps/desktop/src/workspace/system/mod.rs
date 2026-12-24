@@ -12,4 +12,5 @@ pub mod jump_list;
 pub mod notifications;
 pub mod open_in;
 pub mod sounds;
+pub mod setup_app;
 pub mod speech;

@@ -229,12 +229,13 @@ fn build_general_section<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) 
 }
 
 #[inline(never)]
-fn general_page_frame(p: &Pal, general: El, timeline: El, plugins: Vec<El>, help_link: El) -> El {
+fn general_page_frame(p: &Pal, general: El, timeline: El, plugins: Vec<El>) -> El {
     let body = col().w_full().gap(32.0).child(general).child(timeline).children(plugins);
     page_with(
         p,
         "settings-general-page",
-        header_with(p, t!("settings.tab.preferences"), t!("settings.preferences.description"), Some(help_link)),
+        // RockyCode: no "Help & feedback" link to upstream's site in the header.
+        header_with(p, t!("settings.tab.preferences"), t!("settings.preferences.description"), None),
         body,
         true,
     )
@@ -259,44 +260,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     // background plugin updates (e.g. `plugin:updater`) rebuild only their own small card.
     let general = rune::region_with("settings-general-section", general_inputs, || build_general_section(s, p));
     let timeline = rune::region_with("settings-timeline-section", shared_inputs, || super::timeline::section(s, p));
-    general_page_frame(p, general, timeline, s.plugin_sections_for_page(p, "general"), help_feedback_link::<H>(p))
-}
-
-#[inline(never)]
-fn help_feedback_link_face(p: &Pal) -> El {
-    let words = t!("settings.helpFeedback");
-    row()
-        .key("settings-help-feedback")
-        .role("link")
-        .label(words)
-        .gap(6.0)
-        .center_y()
-        .radius(4.0)
-        .focus_default(p)
-        .hover_group_focus()
-        .child(
-            col()
-                .key("help-label")
-                .child(text(words).font(super::NAME_REGULAR).color(p.muted).group_color(p.text))
-                .child(
-                    rune::el()
-                        .key("help-underline")
-                        .pin(Some(0.0), None, Some(0.0), Some(1.0))
-                        .h(1.0)
-                        .fill(p.muted)
-                        .child(rune::el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(p.text).group_opacity(0.0, 1.0)),
-                ),
-        )
-        .child(rune::icon(&super::console_link::ARROW_UP_RIGHT, 14.0).color(p.muted).group_color(p.text))
-}
-
-/// Official Preferences header link (`general.tsx:335-343`, `external-link.tsx:13`):
-/// `ExternalLink` adds `underline` which wins over `no-underline` in Tailwind v4 cascade, so the
-/// link rests underlined in `text-muted` and shifts to `text-base` on hover/focus.
-#[inline(never)]
-fn help_feedback_link<H: SettingsHost + 'static>(p: &Pal) -> El {
-    const URL: &str = "https://opencode.ai/desktop-feedback";
-    help_feedback_link_face(p).on_press(|s: &mut H, tx: &mut Tx| crate::open_external(s, URL, tx))
+    general_page_frame(p, general, timeline, s.plugin_sections_for_page(p, "general"))
 }
 
 #[inline(never)]

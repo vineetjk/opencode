@@ -149,16 +149,17 @@ fn apply_loopback_no_proxy(env: &mut BTreeMap<String, String>) {
 }
 
 /// Resolves the CLI's config directory (`packages/desktop/src/main/service/service-options.ts:50-52`,
-/// `opencode#70010`): `OPENCODE_CONFIG_DIR`, else `<XDG_CONFIG_HOME || <home>/.config>/opencode`.
+/// `opencode#70010`): `ROCKYCODE_CONFIG_DIR` (or `OPENCODE_CONFIG_DIR`), else
+/// `<XDG_CONFIG_HOME || <home>/.config>/rockycode` (`opencode` while only that one exists).
 fn config_dir_with(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    if let Some(custom) = var("OPENCODE_CONFIG_DIR").filter(|v| !v.is_empty()) {
+    if let Some(custom) = var("ROCKYCODE_CONFIG_DIR").or_else(|| var("OPENCODE_CONFIG_DIR")).filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(custom));
     }
     let base = var("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .or_else(|| rune::dirs::home_from(&var).map(|home| home.join(".config")))?;
-    Some(base.join("opencode"))
+    Some(opencode_kit::brand::folder_in(&base))
 }
 
 #[derive(serde::Deserialize)]

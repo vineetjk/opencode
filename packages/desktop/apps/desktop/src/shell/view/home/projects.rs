@@ -78,8 +78,9 @@ pub(super) fn utility(p: &Pal, stacked: bool) -> El {
             s.toggle_settings(tx);
         }
     });
-    let help = nav_row(p, "home-help", &ic::HELP, t!("sidebar.help")).on_press(|_: &mut App, tx: &mut Tx| {
-        crate::open_in::open_external(tx, "https://opencode.ai/desktop-feedback");
+    // RockyCode: Help opens RockyCode Setup in place of upstream's feedback page.
+    let help = nav_row(p, "home-help", &ic::HELP, t!("rune.rockycodeSetup.menu")).on_press(|s: &mut App, _: &mut Tx| {
+        s.open_rockycode_setup();
     });
     if stacked {
         return col()

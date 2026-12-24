@@ -12,6 +12,7 @@ const sidebar = [
   {
     text: "Using RockyCode",
     items: [
+      { text: "Desktop app", link: "/guide/desktop" },
       { text: "Terminal UI", link: "/guide/terminal" },
       { text: "VS Code extension", link: "/guide/vscode" },
       { text: "Models", link: "/guide/models" },

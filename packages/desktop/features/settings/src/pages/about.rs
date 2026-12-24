@@ -93,14 +93,6 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
         .on_press(move |s: &mut H, tx: &mut Tx| copy_version(s, &copy, tx))
         .child(text(label).font(BODY).color(p.muted).group_color(p.text));
     let link_hover = LinkPaint::new().color(p.text).underline(p.text);
-    let site_words = t!("settings.about.website");
-    let site = text(site_words)
-        .key("settings-about-site")
-        .dir(rune::Direction::Ltr)
-        .font(BODY)
-        .color(p.faint)
-        .link(Link::new(0..site_words.len(), "https://opencode.ai").role("link").label(site_words).hover(link_hover))
-        .on_link(|s: &mut H, url: &str, tx: &mut Tx| crate::open_external(s, url, tx));
     let notices_words = t!("settings.about.notices.title");
     let notices = text(notices_words)
         .key("settings-about-notices")
@@ -108,10 +100,12 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
         .color(p.muted)
         .link(Link::new(0..notices_words.len(), "notices").role("button").label(notices_words).hover(link_hover))
         .on_link(|s: &mut H, _: &str, tx: &mut Tx| open_notices(s, tx));
-    build_about_page::<H>(s, p, info.other_contributors, version_button, site, notices)
+    build_about_page::<H>(s, p, info.other_contributors, version_button, notices)
 }
 
-fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, version_button: El, site: El, notices: El) -> El {
+fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, version_button: El, notices: El) -> El {
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = s;
     let line = |key: &str, words: &str, faint: bool| {
         text(words.to_owned())
             .key(key.to_owned())
@@ -126,9 +120,8 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
     let mut writer_links: Vec<(String, String)> = WRITERS.iter().map(|w| ((*w).to_owned(), profile(w))).collect();
     writer_links.push((others_label, "https://github.com/anomalyco/opencode/graphs/contributors".to_owned()));
     let illustrator_links: Vec<(String, String)> = ILLUSTRATORS.iter().map(|w| ((*w).to_owned(), profile(w))).collect();
-    let ink = p.muted;
-    let (stem, weak) = (ink.alpha(ink.a * 0.2), ink.alpha(ink.a * 0.2 * 0.3));
-    let wordmark = wordmark(&s.settings_pages().wordmark.letters, 178.0 / 234.0, stem, weak).key("settings-about-wordmark");
+    // RockyCode: the logo and name in place of upstream's scrambling wordmark.
+    let wordmark = opencode_ui::brand::mark(p, 44.0).key("settings-about-wordmark");
     let clipped = |key: &str, glyph: rune::IconSource, w: f32, h: f32| el().key(key.to_owned()).size(w, h).clip_soft(0.0).child(icon(glyph, w));
     #[cfg(not(target_arch = "wasm32"))]
     let brush = Some(clipped("settings-about-anomaly-brush", (&BRUSH).into(), 126.72, 48.384));
@@ -162,7 +155,7 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, others: u32, vers
                 .child(line("published", t!("settings.about.firstPublished"), false))
                 .child(line("illustrated", t!("settings.about.firstIllustrated"), false)),
         )
-        .child(site)
+        // RockyCode: no link to upstream's website.
         .child(
             col()
                 .key("settings-about-details")
@@ -517,6 +510,7 @@ mod brush_web {
 /// The wordmark spelling `letters`, `k` points a unit of its 234 by 42 grid, each letter 30 on.
 /// Matches `.settings-about-wordmark { width: 178px; height: 32px; }` (avoiding `42 * 178/234 = 31.95`
 /// flooring by 1 px at 1.5x scale).
+#[allow(dead_code)] // RockyCode shows its own mark; kept so upstream merges stay small.
 fn wordmark(letters: &[u8; 8], k: f32, stem: rune::Color, weak: rune::Color) -> El {
     let mut logo = el().size((234.0 * k).round(), (42.0 * k).round()).dir(rune::Direction::Ltr).pixel_snap(false);
     for (i, &letter) in letters.iter().enumerate() {

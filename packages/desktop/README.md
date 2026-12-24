@@ -1,3 +1,9 @@
+> **RockyCode:** in this fork, this app is **RockyCode Desktop** (`rockycode-desktop`). It starts the installed
+> `rockycode` command as its server, follows RockyCode's network allowlist, never updates itself and has no download
+> feeds. The download links below are upstream's and are not part of RockyCode. See
+> [`deploy/private/README.md`](../../deploy/private/README.md#rockycode-desktop-chat-app) for how it differs and how it
+> is built and shipped.
+
 <p align="center">
   <a href="https://opencode.ai">
     <picture>

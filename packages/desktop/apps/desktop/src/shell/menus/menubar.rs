@@ -14,7 +14,7 @@ use opencode_i18n::t;
 use rune::{AppHandle, MenuError, MenuItem, Tx};
 
 use crate::App;
-use crate::app_menu::{Act, BUG_URL, EditKey, FEEDBACK_URL, run};
+use crate::app_menu::{Act, EditKey, run};
 use crate::keymap::Bind;
 
 /// Lifecycle of one registered window's [`AppHandle`] in `HANDLES`.
@@ -175,6 +175,7 @@ fn app(
         .chain([
             act_item(None, "App/InstallCli", t!("desktop.menu.installCli"), Act::InstallCli),
             keyed(act_item(None, "App/Settings", t!("desktop.menu.settings"), Act::Settings), Bind::Settings).keys_first(),
+            act_item(None, "App/RockyCodeSetup", t!("rune.rockycodeSetup.menu"), Act::OpenSetup),
             act_item(None, "App/ReloadWebview", t!("desktop.menu.reloadWebview"), Act::Reload),
             MenuItem::new(t!("desktop.menu.restart"), |_: &mut App, tx: &mut Tx| {
                 crate::background_notice::relaunch(tx);
@@ -332,12 +333,8 @@ fn go() -> Vec<MenuItem<App>> {
 fn help() -> Vec<MenuItem<App>> {
     let m = Some("Help");
     vec![
-        act_item(m, "Help/Documentation", t!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs")),
-        act_item(m, "Help/SupportForum", t!("desktop.menu.supportForum"), Act::Open("https://discord.com/invite/opencode")),
+        act_item(m, "Help/RockyCodeSetup", t!("rune.rockycodeSetup.menu"), Act::OpenSetup),
         act_item(m, "Help/ExportLogs", t!("desktop.menu.exportLogs"), Act::ExportLogs),
-        MenuItem::separator().menu("Help"),
-        act_item(m, "Help/ShareFeedback", t!("desktop.menu.shareFeedback"), Act::Open(FEEDBACK_URL)),
-        act_item(m, "Help/ReportBug", t!("desktop.menu.reportBug"), Act::Open(BUG_URL)),
     ]
 }
 

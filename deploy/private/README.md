@@ -68,7 +68,8 @@ The guard runs inside the RockyCode process. These have their own network stack:
 
 - commands the agent runs in the shell tool (`curl`, `git push`, `npm install`, ...), language servers, formatters and
   stdio MCP servers;
-- the desktop app (see below).
+- the built-in terminal in RockyCode Desktop (it runs your shell, like the shell tool), and its connections to a
+  remote RockyCode server you add by hand. RockyCode Desktop's own HTTP requests follow the same allowlist (see below).
 
 For a hard guarantee, also block outbound traffic at the network: run RockyCode on machines whose firewall or egress
 proxy only reaches your internal ranges. The policies below stop agents from using the browser and `webfetch`, and keep
@@ -365,10 +366,39 @@ grep -rnE "https://[a-z0-9.-]+\.(ai|com|dev|io|sh|app)" packages/*/src --include
 The Sentry packages are still listed in the root `package.json` catalog, but no code imports them. Remove them when you
 next refresh the lockfile.
 
-## The desktop app
+## RockyCode Desktop (chat app)
 
-Since 2.6, upstream's desktop app is a new program written in Rust (`packages/desktop`, "OpenCode Rune"); the old
-Electron desktop app and the `packages/app` web app it used are gone, and with them their Sentry, update and What's New
-code. This build does not ship the Rust desktop app: the release workflow builds only the `rockycode` program, RockyCode
-Setup (a separate settings window with no updater) and the VS Code extension. If you ever build the desktop app, note that it has its own updater and download feeds on
-opencode.ai, which the network guard (a TypeScript module) does not cover.
+RockyCode Desktop (`rockycode-desktop`) is a desktop chat app in the style of the Claude desktop app: pick a project
+folder, chat with RockyCode about it, and watch it work. It is upstream's Rust desktop app (`packages/desktop`,
+"OpenCode Rune") with these changes:
+
+- **Same config as everything else.** It starts the installed `rockycode` command as its local server
+  (`rockycode serve --service`), so endpoints, keys, models, the network guard, web mode and permission rules all come
+  from the config that RockyCode Setup and `rockycode setup` write. It never starts upstream's `opencode`. Help >
+  **RockyCode Setup...**, the Home page's link and the `/setup` command open the settings window.
+- **No outside connections of its own.** Every request the app makes itself goes through the same rule as the CLI's
+  network guard: the machine itself, private addresses, internal names (`.local`, `.internal`, `.lan`, ...) and the
+  hosts in `ROCKYCODE_EGRESS_ALLOW` and the `egress-allow.txt` files. The updater is off, the built-in browser and
+  Office preview engines have no download source, the tips, feedback and documentation links to opencode.ai are gone,
+  and the About page no longer asks GitHub for a contributor count.
+- **RockyCode's name and look:** the blue rock logo, a blue accent colour, and "RockyCode" in titles and messages. Its
+  own settings and window state live in a `rockycode-desktop` folder, apart from any upstream OpenCode app.
+
+What it does: projects (folders) with recent sessions, chats per project with history, streamed answers, file edits
+shown as diffs with a review panel, command and edit approvals like the terminal UI, a model picker, image
+attachments, a built-in terminal, and themes. The MSI and `install.ps1` add a **RockyCode** Start menu entry; the .deb
+adds `rockycode-desktop` and an app menu entry. Each install puts it beside the `rockycode` command, which it finds
+there first (then on `PATH`).
+
+Build it on the target OS with the Rust toolchain in `packages/desktop/rust-toolchain.toml`:
+
+```bash
+cd packages/desktop
+cargo build --profile release-quick -p opencode-desktop --no-default-features
+# target/release-quick/opencode-desktop(.exe): ship it as rockycode-desktop(.exe) beside rockycode(.exe)
+```
+
+The first build downloads Zig and Ghostty's terminal library (`crates/terminal/build.rs`; set `GHOSTTY_VT_LIB` to a
+prebuilt `libghostty-vt` to skip that). The release workflow builds it natively on Windows and Ubuntu (no ARM64 build
+yet).
+

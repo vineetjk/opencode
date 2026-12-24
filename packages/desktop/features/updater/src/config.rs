@@ -8,7 +8,11 @@ use rune_update::config::{
     DEFAULT_CHECK_INTERVAL, DEFAULT_INITIAL_DELAY, DEFAULT_MANIFEST_TIMEOUT,
     UpdaterConfig as RuneUpdaterConfig,
 };
-const DEFAULT_SERVICE_URL: &str = "https://opencode.ai/update";
+/// RockyCode has no update service: the updater never starts ([`PRIVATE_BUILD`]) and no feed URL
+/// is compiled in.
+const DEFAULT_SERVICE_URL: &str = "";
+/// RockyCode: the updater stays off in this private build.
+pub(crate) const PRIVATE_BUILD: bool = true;
 use rune_update::feed::{AnomalyFeed, AnomalyProtocol, Feed, allowed_update_url, is_loopback_http};
 use rune_update::hooks::{ExternalOpen, ProfileLease, UpdateHooks};
 use rune_update::model::BuildChannel;

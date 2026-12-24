@@ -1,6 +1,6 @@
 //! The narrow titlebar's tabs (`titlebar.tsx:581-706`, `titlebar.css:32-107`): one trigger in
 //! place of Search and the tab strip, showing the open tab's avatar, title and the tab
-//! count, which opens a drawer of every tab, New session, Search, Settings and Help.
+//! count, which opens a drawer of every tab, New session, Search and Settings.
 
 use opencode_i18n::t;
 use rune::{El, Icon, PointerPress, TextStyle, Tx, col, el, icon, row, text};
@@ -53,11 +53,6 @@ fn press_search(host: &mut dyn NarrowHost, tx: &mut Tx) {
 fn press_settings(host: &mut dyn NarrowHost, tx: &mut Tx) {
     let now = host.clock();
     crate::tabs_drawer(host, TabsEvent::SettingsRequested { now }, tx);
-}
-
-fn press_help(host: &mut dyn NarrowHost, tx: &mut Tx) {
-    crate::tabs_drawer(host, TabsEvent::Close, tx);
-    harness_log::open_url(tx, "https://opencode.ai/desktop-feedback");
 }
 
 fn pick_tab(host: &mut dyn NarrowHost, uid: &str, tx: &mut Tx) {
@@ -143,10 +138,6 @@ pub fn drawer<H: NarrowHost + 'static>(s: &H, p: &Pal) -> El {
         .focus_inset(p)
         .hover(p.layer2)
         .on_press(|s: &mut H, tx: &mut Tx| press_settings(s, tx));
-    let help = button("narrow-tabs-help", None, &ic::HELP, 14.0, t!("sidebar.help"), p.faint, p.icon_faint)
-        .focus_inset(p)
-        .hover(p.layer2)
-        .on_press(|s: &mut H, tx: &mut Tx| press_help(s, tx));
     let hairline = s.chrome().hairline;
     col()
         .key("narrow-tabs-drawer")
@@ -165,7 +156,8 @@ pub fn drawer<H: NarrowHost + 'static>(s: &H, p: &Pal) -> El {
                 .pt(8.0)
                 .child(el().key("rule").pin(Some(0.0), Some(0.0), Some(0.0), None).h(hairline).fill(p.border_muted))
                 .child(search)
-                .child(row().key("narrow-tabs-utility").w_full().gap(4.0).center_y().child(settings).child(help)),
+                // RockyCode: no Help link to upstream's feedback page here.
+                .child(row().key("narrow-tabs-utility").w_full().gap(4.0).center_y().child(settings)),
         )
 }
 

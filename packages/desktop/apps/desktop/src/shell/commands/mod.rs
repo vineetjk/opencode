@@ -410,13 +410,14 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
         CommandEntry::<App>::from_key("zoom-reset", opencode_i18n::key!("desktop.menu.actualSize"), order::ZOOM_RESET, |s, tx| s.zoom_by(0, tx))
             .bind_id(Bind::ZoomReset.id()),
     );
-    // Beyond Desktop: the same link as Help & feedback (`settings/general/general.tsx`), from the composer.
+    // RockyCode: in place of upstream's feedback link, opens RockyCode Setup (endpoints, models,
+    // network allowlist, web mode and permission rules) from the palette or `/setup`.
     b.add_command(
-        CommandEntry::<App>::from_key("feedback", opencode_i18n::key!("rune.command.feedback"), order::FEEDBACK, |_, tx| {
-            crate::open_in::open_external(tx, "https://opencode.ai/desktop-feedback");
+        CommandEntry::<App>::from_key("rockycode-setup", opencode_i18n::key!("rune.rockycodeSetup.menu"), order::FEEDBACK, |s, _| {
+            s.open_rockycode_setup();
         })
-        .describe(opencode_i18n::key!("rune.command.feedback.description"))
-        .slash("feedback"),
+        .describe(opencode_i18n::key!("rune.rockycodeSetup.description"))
+        .slash("setup"),
     );
     // Desktop's `logs.export` (`shell/commands/desktop.tsx`), beside the app menu's Export Logs….
     #[cfg(not(target_arch = "wasm32"))]
