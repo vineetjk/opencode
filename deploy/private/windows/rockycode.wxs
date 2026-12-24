@@ -4,8 +4,8 @@
 
     wixl -a x64 -D Version=2.4.6.1 -D SourceDir=<folder with rockycode.exe and the templates> -o rockycode.msi rockycode.wxs
 
-  Installs to %LOCALAPPDATA%\Programs\rockycode without administrator rights, with RockyCode Setup (the settings
-  window) in the Start menu. wixl has no <Environment> element, so
+  Installs to %LOCALAPPDATA%\Programs\rockycode without administrator rights, with RockyCode Desktop (the chat app)
+  and RockyCode Setup (the settings window) in the Start menu. wixl has no <Environment> element, so
   windows/msi-path.sh adds the user PATH entry to the built MSI. Installing a newer version replaces the older one.
   The UpgradeCode must never change: it is what lets this MSI replace an older install, including one from when
   the program was still called OpenCode (it removes that one and its PATH entry).
@@ -47,7 +47,20 @@
       </Component>
     </DirectoryRef>
 
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="DesktopApp" Guid="*">
+        <RegistryValue Root="HKCU" Key="Software\RockyCode" Name="DesktopApp" Type="integer" Value="1" KeyPath="yes" />
+        <File Id="DesktopExe" Name="rockycode-desktop.exe" Source="$(var.SourceDir)/rockycode-desktop.exe" />
+      </Component>
+    </DirectoryRef>
+
     <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="DesktopShortcut" Guid="*">
+        <RegistryValue Root="HKCU" Key="Software\RockyCode" Name="DesktopShortcut" Type="integer" Value="1"
+          KeyPath="yes" />
+        <Shortcut Id="DesktopStartMenu" Name="RockyCode" Description="Chat with RockyCode in a project folder"
+          Target="[INSTALLDIR]rockycode-desktop.exe" WorkingDirectory="INSTALLDIR" />
+      </Component>
       <Component Id="SetupShortcut" Guid="*">
         <RegistryValue Root="HKCU" Key="Software\RockyCode" Name="SetupShortcut" Type="integer" Value="1"
           KeyPath="yes" />
@@ -69,6 +82,8 @@
 
     <Feature Id="Main" Title="RockyCode" Level="1">
       <ComponentRef Id="Executable" />
+      <ComponentRef Id="DesktopApp" />
+      <ComponentRef Id="DesktopShortcut" />
       <ComponentRef Id="SetupApp" />
       <ComponentRef Id="SetupShortcut" />
       <ComponentRef Id="Templates" />

@@ -21,6 +21,8 @@
 #![forbid(unsafe_code)]
 
 #[cfg(not(target_arch = "wasm32"))]
+pub mod egress;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod sidecar;
 
 #[cfg(target_arch = "wasm32")]
@@ -82,6 +84,7 @@ mod native {
             .max_response_header_size(DEFAULT_INPUT_BUFFER_SIZE - 1)
             .max_idle_connections(DEFAULT_MAX_IDLE_CONNECTIONS)
             .max_idle_connections_per_host(DEFAULT_MAX_IDLE_CONNECTIONS_PER_HOST)
+            .middleware(crate::egress::middleware)
     }
 
     /// Widens a config builder's buffers to `64 KiB + 1` input (`64 KiB` max response headers,
@@ -157,7 +160,13 @@ mod native {
                 ureq::unversioned::resolver::DefaultResolver::default(),
             )
         } else {
-            config.into()
+            ureq::Agent::with_parts(
+                config,
+                AgentConnector(AgentConnectorInner::Private(
+                    ureq::unversioned::transport::DefaultConnector::default(),
+                )),
+                ureq::unversioned::resolver::DefaultResolver::default(),
+            )
         }
     }
 
@@ -446,6 +455,8 @@ mod native {
             details: &ureq::unversioned::transport::ConnectionDetails,
             chained: Option<()>,
         ) -> Result<Option<Self::Out>, ureq::Error> {
+            crate::egress::check(details.uri.host().unwrap_or(""))
+                .map_err(|e| ureq::Error::Other(Box::new(e)))?;
             match &self.0 {
                 AgentConnectorInner::Shared(c) if !details.needs_tls() => {
                     c.connect(details, chained)

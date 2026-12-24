@@ -336,7 +336,7 @@ fn data_free(exe: &Path) -> Result<(), String> {
 /// `rune-opencode` under this run's `RUNE_DIRS_ROOT`.
 fn folder_of(id: &str) -> String {
     if crate::dirs::rooted() {
-        return "rune-opencode".to_owned();
+        return "rockycode-desktop".to_owned();
     }
     if id == win_install::STABLE_ID || id == "anomaly.opencode-rune.stable" {
         return "rune-opencode.stable".to_owned();
@@ -350,7 +350,7 @@ fn folder_of(id: &str) -> String {
     {
         return format!("rune-opencode.pr-{n}");
     }
-    "rune-opencode".to_owned()
+    "rockycode-desktop".to_owned()
 }
 
 /// Refuses `root` unless it can be an install folder: absolute and below a drive's top, not one
@@ -487,9 +487,9 @@ mod dialog {
         let title = wide(&format!("Uninstall {}", p.name()));
         let instruction = wide(&format!("Uninstall {}?", p.name()));
         let content = wide(&if own_data {
-            "This removes the app and its Start menu and desktop shortcuts. Your OpenCode sessions stay on the server.".to_owned()
+            "This removes the app and its Start menu and desktop shortcuts. Your RockyCode sessions stay on the server.".to_owned()
         } else {
-            format!("This removes the app and its Start menu and desktop shortcuts. Its settings stay for the other {} installed, and your OpenCode sessions stay on the server.", p.name())
+            format!("This removes the app and its Start menu and desktop shortcuts. Its settings stay for the other {} installed, and your RockyCode sessions stay on the server.", p.name())
         });
         let verification = wide("Also delete my settings, tabs, drafts and caches");
         let label = wide("Uninstall");

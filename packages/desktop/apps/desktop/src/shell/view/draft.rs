@@ -178,7 +178,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
         .key("draft-content")
         .w_full()
         .max_w(880.0)
-        .child(crate::egg::view::wordmark(s, p, width, above_h.map(|a| 48.0 + a), p.dark))
+        .child(rockycode_mark(p, width))
         .child(wrap)
         .children((!after.is_empty()).then(|| col().key("plugin-draft-composer-after").w_full().mt(12.0).gap(8.0).children(after)));
     let above = match above_h {
@@ -197,4 +197,17 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
     #[cfg(not(target_arch = "wasm32"))]
     let root = root.children(crate::egg::view::over(s, p));
     root
+}
+
+/// RockyCode: the logo and name in the wordmark's box (80% of up to 720 pt at 234:42), so the
+/// composer sits where it does under upstream's wordmark.
+fn rockycode_mark(p: &Pal, width: f32) -> El {
+    let box_h = 0.8 * width.clamp(0.0, 720.0) * 42.0 / 234.0;
+    row()
+        .key("wordmark-row")
+        .w_full()
+        .h(box_h)
+        .justify_center()
+        .center_y()
+        .child(opencode_ui::brand::mark(p, (box_h * 0.6).round().max(24.0)))
 }

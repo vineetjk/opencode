@@ -183,7 +183,7 @@ fn handle_request(
         "ui/message" | "ui/update-model-context" => {
             srv.push_rpc(
                 token,
-                &rpc_error(id, -32000, "OpenCode does not accept this from MCP Apps yet"),
+                &rpc_error(id, -32000, "RockyCode does not accept this from MCP Apps yet"),
             );
         }
         _ => {

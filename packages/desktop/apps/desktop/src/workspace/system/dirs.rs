@@ -30,8 +30,10 @@ use rune::dirs::AppDirs;
 
 use crate::App;
 
-const APP_ID: &str = "rune-opencode";
-const DEBUG_APP_ID: &str = "rune-opencode.debug";
+/// RockyCode Desktop keeps a profile of its own, apart from an upstream OpenCode app's
+/// (`rune-opencode`) on the same computer.
+const APP_ID: &str = "rockycode-desktop";
+const DEBUG_APP_ID: &str = "rockycode-desktop.debug";
 
 /// The app's folders, for code that removes them (`install`).
 pub(crate) fn app() -> Option<&'static AppDirs> {

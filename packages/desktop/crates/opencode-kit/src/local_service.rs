@@ -60,9 +60,11 @@ pub fn parse_service_json(text: &str) -> Option<LocalService> {
     Some(LocalService { base: format!("http://{host}:{port}"), port, password })
 }
 
+/// RockyCode: release builds of the `rockycode` command use the `private` channel, whose service
+/// registers as `service-private.json`. A build that runs a dev CLI sets `OPENCODE_RUNE_SERVICE_FILE`.
 const SERVICE_FILE: &str = match option_env!("OPENCODE_RUNE_SERVICE_FILE") {
     Some(name) => name,
-    None => "service.json",
+    None => "service-private.json",
 };
 
 /// The registration written by the bundled CLI, unless Desktop explicitly uses the local channel.
@@ -79,9 +81,9 @@ fn candidate_paths(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     let home = rune_core::dirs::home_from(&var);
     let xdg = |k: &str, fallback: &[&str]| set(k).or_else(|| Some(fallback.iter().fold(home.clone()?, |p, part| p.join(part))));
     [
-        xdg("XDG_STATE_HOME", &[".local", "state"]).map(|d| d.join("opencode").join(registration_filename(&var))),
-        set("OPENCODE_CONFIG_DIR").map(|d| d.join(SERVICE_FILE)),
-        xdg("XDG_CONFIG_HOME", &[".config"]).map(|d| d.join("opencode").join(SERVICE_FILE)),
+        xdg("XDG_STATE_HOME", &[".local", "state"]).map(|d| crate::brand::folder_in(&d).join(registration_filename(&var))),
+        set("ROCKYCODE_CONFIG_DIR").or_else(|| set("OPENCODE_CONFIG_DIR")).map(|d| d.join(SERVICE_FILE)),
+        xdg("XDG_CONFIG_HOME", &[".config"]).map(|d| crate::brand::folder_in(&d).join(SERVICE_FILE)),
     ]
     .into_iter()
     .flatten()

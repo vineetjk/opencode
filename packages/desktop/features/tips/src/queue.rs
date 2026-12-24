@@ -70,8 +70,12 @@ impl Tip {
 
     /// Desktop has no local install check for the phone app.
     /// Matches `packages/app/src/tips/model.ts` (`#64583` suppresses Hex on `(hover: none)` devices).
+    ///
+    /// RockyCode: each tip sends people to an outside product (a browser extension, Hex, the
+    /// phone app), so none applies in this private build.
     fn applies(self, installed: &Installed) -> bool {
-        match self {
+        const SHOW_TIPS: bool = false;
+        SHOW_TIPS && match self {
             Tip::Browse => !installed.browse,
             Tip::Hex => !installed.touch && installed.hex == Some(false),
             Tip::Mobile => !installed.touch && !cfg!(target_arch = "wasm32"),

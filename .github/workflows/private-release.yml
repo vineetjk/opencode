@@ -1,7 +1,8 @@
 name: private-release
 
 # Builds RockyCode (the private OpenCode build) for Windows and Ubuntu, with RockyCode Setup (the setup and settings
-# window, packages/rockycode-setup), and the VS Code extension, and publishes them as a GitHub Release.
+# window, packages/rockycode-setup), RockyCode Desktop (the chat app, packages/desktop) and the VS Code extension, and
+# publishes them as a GitHub Release.
 #
 # Start it either way:
 #   - push a tag:   git tag v2.6.1-private.1 && git push origin v2.6.1-private.1
@@ -62,9 +63,46 @@ jobs:
           path: out/${{ matrix.file }}
           if-no-files-found: error
 
+  # RockyCode Desktop, the chat app (packages/desktop, upstream's Rust desktop app with RockyCode's name, network
+  # guard and no updater). Built natively on each OS; it goes into the Windows zip and MSI and the .deb, beside the
+  # rockycode command it starts as its local server.
+  desktop:
+    name: RockyCode Desktop (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x64
+            os: windows-2022
+            built: opencode-desktop.exe
+            file: rockycode-desktop.exe
+          - target: linux-x64
+            os: ubuntu-24.04
+            built: opencode-desktop
+            file: rockycode-desktop
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Build
+        working-directory: packages/desktop
+        shell: bash
+        run: |
+          export OPENCODE_RUNE_VERSION="${VERSION#v}"
+          # The toolchain comes from rust-toolchain.toml. No office previews, tuning panel, performance monitor or
+          # stories: a lean build of the app.
+          cargo build --locked --profile release-quick -p opencode-desktop --no-default-features
+          mkdir -p ../../out
+          cp "target/release-quick/${{ matrix.built }}" "../../out/${{ matrix.file }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-${{ matrix.target }}
+          path: out/${{ matrix.file }}
+          if-no-files-found: error
+
   cli:
     name: rockycode.exe (${{ matrix.target }})
-    needs: setup-app
+    needs: [setup-app, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -89,12 +127,19 @@ jobs:
         with:
           name: setup-app-windows-x64
           path: setup-app
+      # The x64 build of RockyCode Desktop, for the x64 zips and MSIs (there is no ARM64 build yet).
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: matrix.target != 'windows-arm64'
+        with:
+          name: desktop-windows-x64
+          path: desktop-app
       - name: Package
         run: |
           version="${VERSION#v}"
           name="rockycode-${version}-${{ matrix.target }}"
           mkdir -p "out/$name"
           cp packages/cli/dist/cli-${{ matrix.target }}/bin/rockycode.exe setup-app/rockycode-setup.exe "out/$name/"
+          if [ -f desktop-app/rockycode-desktop.exe ]; then cp desktop-app/rockycode-desktop.exe "out/$name/"; fi
           cp deploy/private/rockycode.jsonc deploy/private/managed-rockycode.json deploy/private/README.md \
             deploy/private/windows/install.ps1 "out/$name/"
           (cd out && zip -qr "$name.zip" "$name")
@@ -124,7 +169,7 @@ jobs:
 
   linux:
     name: rockycode .deb (linux-x64)
-    needs: setup-app
+    needs: [setup-app, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -142,18 +187,24 @@ jobs:
         with:
           name: setup-app-linux-x64
           path: setup-app
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: desktop-linux-x64
+          path: desktop-app
       - name: Package
         run: |
           version="${VERSION#v}"
           binary=packages/cli/dist/cli-linux-x64/bin/rockycode
           setup_app=setup-app/rockycode-setup
-          chmod +x "$setup_app"
-          # The .deb for Ubuntu and Debian: installs /usr/bin/rockycode and /usr/bin/rockycode-setup.
-          sh deploy/private/linux/build-deb.sh "$binary" "$version" out amd64 "$setup_app"
+          desktop_app=desktop-app/rockycode-desktop
+          chmod +x "$setup_app" "$desktop_app"
+          # The .deb for Ubuntu and Debian: installs /usr/bin/rockycode, /usr/bin/rockycode-setup and
+          # /usr/bin/rockycode-desktop.
+          sh deploy/private/linux/build-deb.sh "$binary" "$version" out amd64 "$setup_app" "$desktop_app"
           # The program alone, for other distributions.
           name="rockycode-${version}-linux-x64"
           mkdir -p "out/$name"
-          cp "$binary" "$setup_app" deploy/private/rockycode.jsonc deploy/private/managed-rockycode.json deploy/private/README.md \
+          cp "$binary" "$setup_app" "$desktop_app" deploy/private/rockycode.jsonc deploy/private/managed-rockycode.json deploy/private/README.md \
             "out/$name/"
           tar -C out -czf "out/$name.tar.gz" "$name"
       - name: Check the package installs and runs
@@ -163,6 +214,8 @@ jobs:
           rockycode --help | grep -q "rockycode <subcommand>"
           rockycode-setup --help
           test -f /usr/share/applications/rockycode-setup.desktop
+          test -x /usr/bin/rockycode-desktop
+          test -f /usr/share/applications/rockycode-desktop.desktop
           sudo apt-get remove -y rockycode
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

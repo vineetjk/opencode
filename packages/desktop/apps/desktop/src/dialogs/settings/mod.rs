@@ -74,8 +74,10 @@ pub(crate) fn about_others() -> u32 {
 }
 
 /// The contributors past the 16 credited, as GitHub's contributor list's last page says.
+/// RockyCode asks GitHub nothing: the About page shows the fixed count.
 pub(super) fn about_other_contributors(s: &App) -> u32 {
-    if !crate::headless() {
+    const ASK_GITHUB: bool = false;
+    if ASK_GITHUB && !crate::headless() {
         ABOUT_ASKED.call_once(|| {
             let waker = (*s.waker).clone();
             opencode_kit::async_task::spawn_async("about-contributors", async move {

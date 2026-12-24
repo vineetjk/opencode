@@ -209,6 +209,9 @@ enum HostGate {
     Policy(Decision),
     PackageManaged,
     EnvDisabled,
+    /// RockyCode: this private build never checks for or downloads updates; new versions come
+    /// from the organisation's installer.
+    PrivateBuild,
 }
 
 impl HostGate {
@@ -221,11 +224,15 @@ impl HostGate {
             Self::Policy(decision) => decision_str(decision),
             Self::PackageManaged => "package_managed",
             Self::EnvDisabled => "env_disabled",
+            Self::PrivateBuild => "private_build",
         }
     }
 }
 
 fn eval_host_gate(decision: Decision) -> HostGate {
+    if config::PRIVATE_BUILD {
+        return HostGate::PrivateBuild;
+    }
     if !decision.allowed() || decision == Decision::OptedIn {
         return HostGate::Policy(decision);
     }
@@ -330,6 +337,7 @@ fn log_suppressed_once(gate: HostGate) {
         }
         HostGate::PackageManaged => "package-managed install (Nix)",
         HostGate::EnvDisabled => "disabled via OPENCODE_DISABLE_AUTOUPDATE",
+        HostGate::PrivateBuild => "RockyCode updates through its installer",
         HostGate::Policy(_) => return,
     };
     if !LOGGED.swap(true, Ordering::Relaxed) {
